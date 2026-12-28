@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0a">
-<title>زين وإياد</title>
+<title>Z&amp;E</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="logo.svg">
@@ -15,12 +15,23 @@
 <header class="top">
   <img src="logo.svg" alt="شعار">
   <div>
-    <div class="name" id="shopName">زين وإياد</div>
+    <div class="name" id="shopName">Z&amp;E</div>
     <div class="tag" id="tagline"></div>
   </div>
 </header>
 
+<div class="install hidden" id="installBar">
+  <img src="logo.svg" alt="">
+  <div class="install-txt"><strong>ثبّت التطبيق</strong><span id="installTxt">للوصول السريع من شاشة جوالك</span></div>
+  <button class="btn" id="installBtn">تثبيت</button>
+  <button class="install-x" id="installClose">✕</button>
+</div>
 <section class="screen" id="tab-home">
+  <div class="hero">
+    <span class="hero-kicker">✦ مرحباً بك</span>
+    <h2 class="hero-title">تسوّق <span class="orange">بأناقة</span></h2>
+    <p class="hero-sub">اختيارات مختارة بعناية، واطلب بضغطة واحدة</p>
+  </div>
   <h2 class="section-title">المنتجات</h2>
   <div class="grid" id="products"></div>
   <p class="msg" id="emptyMsg" style="text-align:center;margin-top:40px">لا توجد منتجات بعد.</p>
@@ -50,7 +61,7 @@
   </div>
 </section>
 
-<button class="assistant-fab" id="fab" title="المساعد">💬</button>
+<button class="assistant-fab" id="fab"><span class="fab-ic">💬</span><span class="fab-txt">مساعد المتجر</span></button>
 <div class="assistant-panel hidden" id="assistant">
   <div class="assistant-head">
     <span>🤖 مساعد المتجر</span>
@@ -93,9 +104,9 @@
 
   async function loadSettings() {
     settings = (await getDoc(doc(db, "settings", "main"))).data() || {};
-    $("shopName").textContent = settings.shopName || "زين وإياد";
+    $("shopName").textContent = settings.shopName || "Z&amp;E";
     $("tagline").textContent = settings.tagline || "";
-    document.title = settings.shopName || "زين وإياد";
+    document.title = settings.shopName || "Z&amp;E";
     $("contactBtn").href = "https://wa.me/" + (settings.whatsapp || "");
   }
 
@@ -224,6 +235,36 @@
   };
   $("send").onclick = send;
   $("q").addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+
+  // تثبيت التطبيق
+  const installBar = $("installBar");
+  let deferredPrompt = null;
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (!isStandalone && !sessionStorage.getItem("installDismissed")) {
+    if (isIOS) {
+      $("installTxt").textContent = "اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية»";
+      $("installBtn").classList.add("hidden");
+      installBar.classList.remove("hidden");
+    }
+  }
+  window.addEventListener("beforeinstallprompt", e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (!sessionStorage.getItem("installDismissed")) installBar.classList.remove("hidden");
+  });
+  $("installBtn").onclick = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    installBar.classList.add("hidden");
+  };
+  $("installClose").onclick = () => {
+    sessionStorage.setItem("installDismissed", "1");
+    installBar.classList.add("hidden");
+  };
+  window.addEventListener("appinstalled", () => installBar.classList.add("hidden"));
 </script>
 </body>
 </html>
