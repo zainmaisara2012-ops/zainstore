@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a0a0a">
+<title>تسجيل الدخول - زين وإياد</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body style="padding-bottom:0">
+<div class="auth-wrap">
+  <div class="auth-card">
+    <img class="logo" src="logo.svg" alt="شعار">
+    <h1 id="title">إنشاء حساب جديد</h1>
+    <p class="sub" id="sub">أدخل بياناتك للبدء بالتسوق</p>
+
+    <div id="regFields">
+      <label>الاسم الكامل</label>
+      <input id="name" placeholder="مثال: زين أحمد">
+      <label>رقم الجوال</label>
+      <input id="phone" type="tel" dir="ltr" placeholder="05xxxxxxxx">
+    </div>
+    <label>البريد الإلكتروني</label>
+    <input id="email" type="email" dir="ltr" placeholder="name@mail.com">
+    <label>كلمة المرور</label>
+    <input id="pass" type="password" dir="ltr" placeholder="6 أحرف على الأقل">
+
+    <button class="btn block" id="mainBtn">إنشاء الحساب</button>
+    <p class="msg err" id="err"></p>
+
+    <p class="switch">
+      <span id="switchText">لديك حساب؟</span>
+      <a id="toggle">سجّل دخولك</a>
+    </p>
+  </div>
+</div>
+
+<script type="module">
+  import { auth, db, ADMIN_UID } from "./firebase-config.js";
+  import { signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  document.addEventListener("contextmenu", e => e.preventDefault());
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+
+  const $ = id => document.getElementById(id);
+  let registerMode = true;
+
+  function setMode(reg) {
+    registerMode = reg;
+    $("regFields").classList.toggle("hidden", !reg);
+    $("title").textContent = reg ? "إنشاء حساب جديد" : "تسجيل الدخول";
+    $("sub").textContent = reg ? "أدخل بياناتك للبدء بالتسوق" : "أهلاً بعودتك";
+    $("mainBtn").textContent = reg ? "إنشاء الحساب" : "دخول";
+    $("switchText").textContent = reg ? "لديك حساب؟" : "ليس لديك حساب؟";
+    $("toggle").textContent = reg ? "سجّل دخولك" : "أنشئ حساباً";
+    $("err").textContent = "";
+  }
+  $("toggle").onclick = () => setMode(!registerMode);
+
+  $("mainBtn").onclick = async () => {
+    $("err").textContent = "";
+    const email = $("email").value.trim();
+    const pass = $("pass").value;
+    try {
+      if (registerMode) {
+        const name = $("name").value.trim();
+        const phone = $("phone").value.replace(/\D/g, "");
+        if (!name || !phone) throw new Error("اكتب الاسم ورقم الجوال");
+        const cred = await createUserWithEmailAndPassword(auth, email, pass);
+        await setDoc(doc(db, "users", cred.user.uid), {
+          name, phone, email, createdAt: serverTimestamp()
+        });
+      } else {
+        await signInWithEmailAndPassword(auth, email, pass);
+      }
+      location.href = "index.html";
+    } catch (e) {
+      $("err").textContent = friendly(e);
+    }
+  };
+
+  function friendly(e) {
+    const c = e.code || "";
+    if (c.includes("email-already")) return "هذا البريد مسجل مسبقاً";
+    if (c.includes("invalid-email")) return "البريد الإلكتروني غير صحيح";
+    if (c.includes("weak-password")) return "كلمة المرور ضعيفة (6 أحرف على الأقل)";
+    if (c.includes("invalid-credential") || c.includes("wrong-password") || c.includes("user-not-found")) return "البريد أو كلمة المرور غير صحيحة";
+    return e.message || "حدث خطأ، حاول مرة أخرى";
+  }
+
+  onAuthStateChanged(auth, user => {
+    if (user) location.href = user.uid === ADMIN_UID ? "admin.html" : "index.html";
+  });
+</script>
+</body>
+</html>

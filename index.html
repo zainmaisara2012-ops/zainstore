@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<title>زين وإياد</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <img src="logo.svg" alt="شعار">
+  <div>
+    <div class="name" id="shopName">زين وإياد</div>
+    <div class="tag" id="tagline"></div>
+  </div>
+</header>
+
+<section class="screen" id="tab-home">
+  <h2 class="section-title">المنتجات</h2>
+  <div class="grid" id="products"></div>
+  <p class="msg" id="emptyMsg" style="text-align:center;margin-top:40px">لا توجد منتجات بعد.</p>
+</section>
+
+<section class="screen hidden" id="tab-orders">
+  <h2 class="section-title">طلباتي</h2>
+  <div id="ordersList"></div>
+  <p id="noOrders" class="msg hidden" style="text-align:center;margin-top:40px">ما عندك طلبات بعد.</p>
+</section>
+
+<section class="screen hidden" id="tab-settings">
+  <h2 class="section-title">الإعدادات</h2>
+  <div class="box">
+    <label>الاسم</label>
+    <div id="uName" style="font-weight:800;margin:4px 0 12px"></div>
+    <label>رقم الجوال</label>
+    <div id="uPhone" dir="ltr" style="font-weight:800;margin:4px 0 12px;text-align:right"></div>
+    <label>البريد الإلكتروني</label>
+    <div id="uEmail" dir="ltr" style="font-weight:800;margin:4px 0;text-align:right"></div>
+  </div>
+  <div class="box">
+    <a class="btn block" id="contactBtn" href="#" target="_blank">تواصل معنا عبر واتساب</a>
+  </div>
+  <div class="box">
+    <button class="btn danger block" id="logoutBtn">تسجيل الخروج</button>
+  </div>
+</section>
+
+<button class="assistant-fab" id="fab" title="المساعد">💬</button>
+<div class="assistant-panel hidden" id="assistant">
+  <div class="assistant-head">
+    <span>🤖 مساعد المتجر</span>
+    <button id="closeAssistant">✕</button>
+  </div>
+  <div class="chat" id="chat"></div>
+  <div class="assistant-input">
+    <input id="q" placeholder="اكتب سؤالك...">
+    <button class="btn" id="send">إرسال</button>
+  </div>
+</div>
+
+<nav class="bottom-nav">
+  <button data-tab="tab-home" class="active"><span class="ic">🏠</span>الرئيسية</button>
+  <button data-tab="tab-orders"><span class="ic">📦</span>طلباتي</button>
+  <button data-tab="tab-settings"><span class="ic">⚙️</span>الإعدادات</button>
+</nav>
+
+<script type="module">
+  import { auth, db } from "./firebase-config.js";
+  import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { doc, getDoc, getDocs, collection, addDoc, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  document.addEventListener("contextmenu", e => e.preventDefault());
+  document.addEventListener("selectstart", e => { if (!e.target.closest?.("input,textarea")) e.preventDefault(); });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  let settings = {}, me = null, userDoc = {};
+
+  onAuthStateChanged(auth, async user => {
+    if (!user) { location.href = "login.html"; return; }
+    me = user;
+    userDoc = (await getDoc(doc(db, "users", user.uid))).data() || {};
+    await loadSettings();
+    await loadProducts();
+    fillSettings();
+  });
+
+  async function loadSettings() {
+    settings = (await getDoc(doc(db, "settings", "main"))).data() || {};
+    $("shopName").textContent = settings.shopName || "زين وإياد";
+    $("tagline").textContent = settings.tagline || "";
+    document.title = settings.shopName || "زين وإياد";
+    $("contactBtn").href = "https://wa.me/" + (settings.whatsapp || "");
+  }
+
+  function fillSettings() {
+    $("uName").textContent = userDoc.name || "-";
+    $("uPhone").textContent = userDoc.phone || "-";
+    $("uEmail").textContent = me.email || "-";
+  }
+
+  async function loadProducts() {
+    const snap = await getDocs(query(collection(db, "products"), orderBy("createdAt", "desc")));
+    const box = $("products");
+    box.innerHTML = "";
+    $("emptyMsg").classList.toggle("hidden", !snap.empty);
+    snap.forEach(d => {
+      const p = d.data();
+      const priceHtml = p.askPrice
+        ? `<span class="price ask">السعر عند الطلب</span>`
+        : `<span class="price">${esc(p.price)}</span>`;
+      const chips = (p.attributes || []).map(a => `<span class="chip">${esc(a.k)}: ${esc(a.v)}</span>`).join("");
+      const c = document.createElement("div");
+      c.className = "card";
+      c.innerHTML = `
+        <div class="img">
+          ${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}">` : ""}
+          ${p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ""}
+        </div>
+        <div class="info">
+          <h3>${esc(p.name)}</h3>
+          ${chips ? `<div class="chips">${chips}</div>` : ""}
+          ${p.description ? `<div class="desc">${esc(p.description)}</div>` : ""}
+          <div class="row">
+            ${priceHtml}
+            <button class="btn" data-order>اطلب الآن</button>
+          </div>
+        </div>`;
+      c.querySelector("[data-order]").onclick = () => orderProduct(d.id, p);
+      box.appendChild(c);
+    });
+  }
+
+  async function orderProduct(id, p) {
+    try {
+      await addDoc(collection(db, "orders"), {
+        uid: me.uid,
+        customerName: userDoc.name || "",
+        customerPhone: userDoc.phone || "",
+        productId: id,
+        productName: p.name,
+        price: p.askPrice ? "عند الطلب" : p.price,
+        status: "جديد",
+        createdAt: serverTimestamp()
+      });
+      alert("تم إرسال طلبك، سنتواصل معك قريباً");
+      if (settings.whatsapp) {
+        const msg = encodeURIComponent(`طلب جديد: ${p.name}\nالسعر: ${p.askPrice ? "عند الطلب" : p.price}\nالاسم: ${userDoc.name}\nالجوال: ${userDoc.phone}`);
+        window.open(`https://wa.me/${settings.whatsapp}?text=${msg}`, "_blank");
+      }
+    } catch (e) {
+      alert("تعذر إرسال الطلب، حاول مرة أخرى");
+    }
+  }
+
+  async function loadOrders() {
+    const snap = await getDocs(query(collection(db, "orders"), where("uid", "==", me.uid)));
+    const items = [];
+    snap.forEach(d => items.push(d.data()));
+    items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    const list = $("ordersList");
+    list.innerHTML = "";
+    $("noOrders").classList.toggle("hidden", items.length > 0);
+    items.forEach(o => {
+      const date = o.createdAt ? new Date(o.createdAt.seconds * 1000).toLocaleDateString("ar") : "";
+      list.insertAdjacentHTML("beforeend", `
+        <div class="order">
+          <div><strong>${esc(o.productName)}</strong><br><small>${esc(o.price)} • ${date}</small></div>
+          <span class="status">${esc(o.status)}</span>
+        </div>`);
+    });
+  }
+
+  document.querySelectorAll(".bottom-nav button").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".bottom-nav button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      ["tab-home","tab-orders","tab-settings"].forEach(t => $(t).classList.toggle("hidden", t !== btn.dataset.tab));
+      if (btn.dataset.tab === "tab-orders") loadOrders();
+    };
+  });
+
+  $("logoutBtn").onclick = async () => { await signOut(auth); location.href = "login.html"; };
+
+  const rules = [
+    { k: ["توصيل", "شحن", "يوصل"], a: "نوصّل لكل المدن، ومدة التوصيل من 2 إلى 5 أيام عمل. الشحن يتم تأكيده عند الطلب." },
+    { k: ["سعر", "كم", "ثمن", "تكلفة"], a: "الأسعار مكتوبة على كل منتج. إذا كتب «السعر عند الطلب» تواصل معنا عبر واتساب للتأكد." },
+    { k: ["دفع", "فلوس", "كاش", "تحويل"], a: "نقبل الدفع عند الاستلام والتحويل البنكي. التفاصيل تُؤكد معك عند الطلب." },
+    { k: ["ارجاع", "استرجاع", "استبدال", "عيب"], a: "يمكنك الاسترجاع أو الاستبدال خلال 7 أيام من الاستلام إذا كان المنتج غير مستخدم." },
+    { k: ["طلب", "اطلب", "اشتري", "شراء"], a: "اختر المنتج واضغط «اطلب الآن»، وسيصلك تأكيد الطلب وسنتواصل معك." },
+    { k: ["تواصل", "رقم", "واتساب", "موظف"], a: "تقدر تتواصل معنا عبر واتساب من زر «تواصل معنا» في الإعدادات." },
+    { k: ["مرحبا", "هلا", "السلام", "اهلا"], a: "هلا فيك! كيف أقدر أساعدك اليوم؟" }
+  ];
+
+  function answer(text) {
+    const t = text.toLowerCase();
+    const hit = rules.find(r => r.k.some(w => t.includes(w)));
+    return hit ? hit.a : "ما فهمت سؤالك تماماً. جرّب تسأل عن التوصيل أو الدفع أو الاسترجاع، أو تواصل معنا عبر واتساب.";
+  }
+
+  function addMsg(text, who) {
+    const d = document.createElement("div");
+    d.className = "bubble " + who;
+    d.textContent = text;
+    $("chat").appendChild(d);
+    $("chat").scrollTop = 1e9;
+  }
+
+  addMsg("هلا! أنا مساعد المتجر، اسألني عن التوصيل أو الدفع أو الطلب.", "bot");
+  $("fab").onclick = () => $("assistant").classList.toggle("hidden");
+  $("closeAssistant").onclick = () => $("assistant").classList.add("hidden");
+  const send = () => {
+    const q = $("q").value.trim();
+    if (!q) return;
+    addMsg(q, "me");
+    $("q").value = "";
+    setTimeout(() => addMsg(answer(q), "bot"), 300);
+  };
+  $("send").onclick = send;
+  $("q").addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+</script>
+</body>
+</html>

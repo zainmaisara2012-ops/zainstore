@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a0a0a">
+<title>لوحة الإدارة</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body style="padding-bottom:40px">
+
+<header class="top">
+  <img src="logo.svg" alt="شعار">
+  <div><div class="name">لوحة الإدارة</div><div class="tag">زين وإياد</div></div>
+</header>
+
+<div class="screen hidden" id="denied">
+  <div class="box">
+    <p class="err">هذا الحساب ليس حساب إدارة.</p>
+    <button class="btn block" style="margin-top:12px" id="logoutDenied">تسجيل الخروج</button>
+  </div>
+</div>
+
+<div class="screen hidden" id="app">
+  <div class="tabs">
+    <button class="btn ghost active" data-t="prod">المنتجات</button>
+    <button class="btn ghost" data-t="orders">الطلبات</button>
+    <button class="btn ghost" data-t="users">المستخدمون</button>
+    <button class="btn ghost" data-t="settings">الإعدادات</button>
+  </div>
+
+  <section id="s-prod">
+    <div class="box">
+      <h3 class="section-title" id="formTitle">إضافة منتج</h3>
+      <input type="hidden" id="editId">
+      <label>اسم المنتج</label>
+      <input id="pName" placeholder="مثال: ساعة ذكية">
+
+      <label>الصفات (كل صفة في سطر بهذا الشكل: الاسم: القيمة)</label>
+      <textarea id="pAttr" rows="4" placeholder="اللون: أسود&#10;الخامة: ستانلس&#10;الضمان: سنة"></textarea>
+
+      <label>الوصف (اختياري)</label>
+      <textarea id="pDesc" rows="3"></textarea>
+
+      <label>السعر</label>
+      <input id="pPrice" placeholder="مثال: 149 ريال">
+      <label class="toggle"><input type="checkbox" id="pAsk"> السعر عند الطلب (يظهر بدل السعر)</label>
+
+      <label>شارة اختيارية</label>
+      <input id="pBadge" placeholder="مثال: جديد أو خصم">
+
+      <label>صورة المنتج</label>
+      <input type="file" id="pFile" accept="image/*">
+      <p class="hint">يفضّل صورة أقل من 5 ميجا</p>
+      <img id="preview" class="preview">
+
+      <button class="btn block" id="saveProd">حفظ المنتج</button>
+      <button class="btn ghost block hidden" id="cancelEdit" style="margin-top:8px">إلغاء التعديل</button>
+      <p class="msg" id="prodMsg"></p>
+    </div>
+    <div id="prodList"></div>
+  </section>
+
+  <section id="s-orders" class="hidden"><div id="ordersList"></div></section>
+  <section id="s-users" class="hidden"><div id="usersList"></div></section>
+
+  <section id="s-settings" class="hidden">
+    <div class="box">
+      <label>اسم المتجر</label><input id="shopName">
+      <label>الشعار النصي</label><input id="tagline">
+      <label>رقم واتساب للتواصل (مع رمز الدولة، بدون +)</label>
+      <input id="whatsapp" dir="ltr" placeholder="966500000000">
+      <button class="btn block" id="saveSettings">حفظ الإعدادات</button>
+      <p class="msg" id="setMsg"></p>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+  import { auth, db, storage, ADMIN_UID } from "./firebase-config.js";
+  import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  let currentImage = "";
+  let pickedFile = null;
+
+  onAuthStateChanged(auth, user => {
+    if (!user) { location.href = "login.html"; return; }
+    if (user.uid !== ADMIN_UID) { $("denied").classList.remove("hidden"); return; }
+    $("app").classList.remove("hidden");
+    loadSettings(); loadProducts(); loadOrders(); loadUsers();
+  });
+  $("logoutDenied").onclick = async () => { await signOut(auth); location.href = "login.html"; };
+
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    ["prod","orders","users","settings"].forEach(t => $("s-" + t).classList.toggle("hidden", t !== b.dataset.t));
+  });
+
+  async function loadSettings() {
+    const s = (await getDoc(doc(db, "settings", "main"))).data() || {};
+    $("shopName").value = s.shopName || "";
+    $("tagline").value = s.tagline || "";
+    $("whatsapp").value = s.whatsapp || "";
+  }
+  $("saveSettings").onclick = async () => {
+    await setDoc(doc(db, "settings", "main"), {
+      shopName: $("shopName").value.trim(),
+      tagline: $("tagline").value.trim(),
+      whatsapp: $("whatsapp").value.replace(/\D/g, "")
+    }, { merge: true });
+    $("setMsg").className = "msg ok";
+    $("setMsg").textContent = "تم حفظ الإعدادات";
+  };
+
+  $("pFile").onchange = e => {
+    pickedFile = e.target.files[0] || null;
+    if (!pickedFile) return;
+    $("preview").src = URL.createObjectURL(pickedFile);
+    $("preview").style.display = "block";
+  };
+  $("pAsk").onchange = () => { $("pPrice").disabled = $("pAsk").checked; };
+
+  function parseAttr(text) {
+    return text.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+      const i = l.indexOf(":");
+      return i > -1 ? { k: l.slice(0, i).trim(), v: l.slice(i + 1).trim() } : { k: l, v: "" };
+    }).filter(a => a.k);
+  }
+
+  function resetForm() {
+    ["editId","pName","pAttr","pDesc","pPrice","pBadge"].forEach(i => $(i).value = "");
+    $("pAsk").checked = false; $("pPrice").disabled = false;
+    $("pFile").value = ""; pickedFile = null; currentImage = "";
+    $("preview").style.display = "none";
+    $("formTitle").textContent = "إضافة منتج";
+    $("saveProd").textContent = "حفظ المنتج";
+    $("cancelEdit").classList.add("hidden");
+  }
+  $("cancelEdit").onclick = resetForm;
+
+  $("saveProd").onclick = async () => {
+    const name = $("pName").value.trim();
+    if (!name) { $("prodMsg").className = "msg err"; $("prodMsg").textContent = "اكتب اسم المنتج"; return; }
+    $("saveProd").disabled = true;
+    $("prodMsg").className = "msg"; $("prodMsg").textContent = "جارٍ الحفظ...";
+    try {
+      let image = currentImage;
+      if (pickedFile) {
+        const path = `products/${Date.now()}_${pickedFile.name.replace(/[^\w.-]/g, "_")}`;
+        const snap = await uploadBytes(ref(storage, path), pickedFile, { contentType: pickedFile.type });
+        image = await getDownloadURL(snap.ref);
+      }
+      const ask = $("pAsk").checked;
+      const data = {
+        name,
+        attributes: parseAttr($("pAttr").value),
+        description: $("pDesc").value.trim(),
+        askPrice: ask,
+        price: ask ? "" : $("pPrice").value.trim(),
+        badge: $("pBadge").value.trim(),
+        image
+      };
+      const editId = $("editId").value;
+      if (editId) await updateDoc(doc(db, "products", editId), data);
+      else await addDoc(collection(db, "products"), { ...data, createdAt: serverTimestamp() });
+      resetForm();
+      $("prodMsg").className = "msg ok"; $("prodMsg").textContent = "تم حفظ المنتج";
+      loadProducts();
+    } catch (e) {
+      $("prodMsg").className = "msg err"; $("prodMsg").textContent = "تعذر الحفظ: " + e.message;
+    }
+    $("saveProd").disabled = false;
+  };
+
+  async function loadProducts() {
+    const snap = await getDocs(query(collection(db, "products"), orderBy("createdAt", "desc")));
+    const list = $("prodList");
+    list.innerHTML = "";
+    snap.forEach(d => {
+      const p = d.data();
+      const row = document.createElement("div");
+      row.className = "admin-item";
+      row.innerHTML = `
+        <div style="display:flex;gap:10px;align-items:center">
+          ${p.image ? `<img class="thumb" src="${esc(p.image)}">` : `<div class="thumb"></div>`}
+          <div><strong>${esc(p.name)}</strong><br><small>${p.askPrice ? "السعر عند الطلب" : esc(p.price)}</small></div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn ghost" data-e>تعديل</button>
+          <button class="btn danger" data-d>حذف</button>
+        </div>`;
+      row.querySelector("[data-e]").onclick = () => {
+        $("editId").value = d.id;
+        $("pName").value = p.name || "";
+        $("pAttr").value = (p.attributes || []).map(a => `${a.k}: ${a.v}`).join("\n");
+        $("pDesc").value = p.description || "";
+        $("pAsk").checked = !!p.askPrice;
+        $("pPrice").value = p.price || "";
+        $("pPrice").disabled = !!p.askPrice;
+        $("pBadge").value = p.badge || "";
+        currentImage = p.image || "";
+        pickedFile = null; $("pFile").value = "";
+        $("preview").src = currentImage;
+        $("preview").style.display = currentImage ? "block" : "none";
+        $("formTitle").textContent = "تعديل المنتج";
+        $("saveProd").textContent = "حفظ التعديل";
+        $("cancelEdit").classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      };
+      row.querySelector("[data-d]").onclick = async () => {
+        if (confirm("حذف هذا المنتج؟")) { await deleteDoc(doc(db, "products", d.id)); loadProducts(); }
+      };
+      list.appendChild(row);
+    });
+  }
+
+  const STATUSES = ["جديد", "قيد التجهيز", "تم الشحن", "مكتمل", "ملغي"];
+  async function loadOrders() {
+    const snap = await getDocs(collection(db, "orders"));
+    const items = [];
+    snap.forEach(d => items.push({ id: d.id, ...d.data() }));
+    items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    const list = $("ordersList");
+    list.innerHTML = items.length ? "" : `<p class="msg" style="text-align:center;margin-top:30px">لا توجد طلبات بعد</p>`;
+    items.forEach(o => {
+      const row = document.createElement("div");
+      row.className = "admin-item";
+      row.style.flexDirection = "column";
+      row.style.alignItems = "stretch";
+      row.innerHTML = `
+        <div><strong>${esc(o.productName)}</strong> — ${esc(o.price)}<br>
+        <small>${esc(o.customerName)} • ${esc(o.customerPhone)}</small></div>
+        <select>${STATUSES.map(s => `<option ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}</select>`;
+      row.querySelector("select").onchange = async e => {
+        await updateDoc(doc(db, "orders", o.id), { status: e.target.value });
+      };
+      list.appendChild(row);
+    });
+  }
+
+  async function loadUsers() {
+    const snap = await getDocs(collection(db, "users"));
+    const list = $("usersList");
+    list.innerHTML = snap.empty ? `<p class="msg" style="text-align:center;margin-top:30px">لا يوجد مستخدمون بعد</p>` : "";
+    snap.forEach(d => {
+      const u = d.data();
+      const row = document.createElement("div");
+      row.className = "admin-item";
+      row.innerHTML = `<div><strong>${esc(u.name)}</strong><br><small dir="ltr">${esc(u.phone)} • ${esc(u.email)}</small></div>`;
+      list.appendChild(row);
+    });
+  }
+</script>
+</body>
+</html>

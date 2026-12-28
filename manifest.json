@@ -1,0 +1,14 @@
+{
+  "name": "زين وإياد",
+  "short_name": "زين وإياد",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0b14",
+  "theme_color": "#0b0b14",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    { "src": "logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
