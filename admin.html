@@ -18,6 +18,7 @@
 <div class="screen hidden" id="denied">
   <div class="box">
     <p class="err">هذا الحساب ليس حساب إدارة.</p>
+    <p class="msg" dir="ltr" id="uidInfo" style="word-break:break-all"></p>
     <button class="btn block" style="margin-top:12px" id="logoutDenied">تسجيل الخروج</button>
   </div>
 </div>
@@ -90,7 +91,7 @@
 
   onAuthStateChanged(auth, user => {
     if (!user) { location.href = "login.html"; return; }
-    if (user.uid !== ADMIN_UID) { $("denied").classList.remove("hidden"); return; }
+    if (user.uid !== ADMIN_UID) { $("uidInfo").textContent = "UID: " + user.uid + " | " + (user.email || ""); $("denied").classList.remove("hidden"); return; }
     $("app").classList.remove("hidden");
     loadSettings(); loadProducts(); loadOrders(); loadUsers();
   });
