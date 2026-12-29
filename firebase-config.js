@@ -13,7 +13,7 @@ const firebaseConfig = {
 };
 
 // ضع هنا الـ UID لحساب الإدارة (تجده في Authentication ← Users)
-export const ADMIN_UID = "ADMIN_UID";
+export const ADMIN_UID = "PWUTLFWfcYMzybZeJAVnx6qiCFh1";
 
 export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
