@@ -1,0 +1,101 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>خدني - سائق</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700&display=swap" rel="stylesheet">
+<style>.eye{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:auto!important;background:none!important;color:#ff7a00!important;padding:6px 8px!important;margin:0!important;font-size:13px;font-weight:700;box-shadow:none!important;border:0}select{font:inherit;width:100%;border:0;border-radius:12px;padding:12px;margin:4px 0;background:#ececec;color:#1f1f1f}.pv{width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-bottom:6px;display:none}body{margin:0;background:#f6f6f6;color:#1f1f1f;font-family:Cairo,sans-serif;padding:14px}
+.c{background:#fff;box-shadow:0 1px 6px #0002;border-radius:16px;padding:14px;margin:10px 0}input,button{font:inherit;width:100%;border:0;border-radius:12px;padding:12px;margin:4px 0}
+input{background:#ececec;color:#1f1f1f}button{background:#ff7a00;color:#fff;font-weight:700}a{color:#ff7a00;font-weight:700}.m{color:#777}h3{margin:0 0 6px}</style></head><body>
+<div id="login" style="display:none"><h2>دخول السائق</h2><input id="p" type="tel" placeholder="رقم الموبايل"><div style="position:relative"><input id="k" type="password" placeholder="الرمز السري" style="padding-left:75px"><button type="button" class="eye" onclick="togglePw('k',this)">إظهار</button></div><button onclick="doLogin()">دخول</button><button style="background:none;color:#ff7a00" onclick="forgotD()">نسيت الرمز السري؟</button></div>
+<div id="ct" style="display:none"><h2>بيانات السائق والسيارة</h2><p class="m">بتعبّيها مرة وحدة، وبتظهر للزبون لما تقبل طلبه.</p>
+<div id="ctype"><div class="m">نوع السيارة</div><div style="display:flex;gap:8px"><button id="ty-r" style="background:#8a8a8a" onclick="pickT('regular')">سيارة عادية</button><button id="ty-v" style="background:#8a8a8a" onclick="pickT('vip')">سيارة VIP</button></div></div>
+<div id="cfuel"><div class="m">نوع وقود السيارة</div><div style="display:flex;gap:8px"><button id="fu-g" style="background:#8a8a8a" onclick="pickF('gasoline')">بنزين</button><button id="fu-d" style="background:#8a8a8a" onclick="pickF('diesel')">مازوت</button></div></div>
+<div id="ccity"><div class="m">مدينتك (المحافظة اللي بتشتغل فيها)</div><select id="dcity"></select></div>
+<div id="cprof"><input id="cn" placeholder="اسم وموديل السيارة (مثلاً: كيا ريو 2015)"><input id="cp" placeholder="رقم لوحة السيارة (النمرة)">
+<div class="m">صورة السيارة</div><input type="file" accept="image/*" onchange="prev(this,'p1',480)"><img id="p1" class="pv">
+<div class="m">صورتك الشخصية</div><input type="file" accept="image/*" onchange="prev(this,'p2',320)"><img id="p2" class="pv"></div>
+<button onclick="saveProf()">حفظ ومتابعة</button></div>
+<div id="app" style="display:none"><h2 id="hi"></h2><button id="tgl" onclick="toggle()"></button><div id="sess" class="m" style="text-align:center;margin-bottom:8px"></div><div id="list"></div>
+<button style="background:#fff;color:#1f1f1f;box-shadow:0 1px 6px #0002" onclick="window.askPush&&askPush()">تفعيل الإشعارات</button>
+<button style="background:#fff;color:#1f1f1f;box-shadow:0 1px 6px #0002" onclick="wa()">تواصل مع الإدارة عبر واتساب</button>
+<button style="background:#333" onclick="auth.signOut().then(()=>location.reload())">خروج</button></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>window.APP="driver"</script>
+<script src="config.js"></script>
+<script src="push.js"></script>
+<script>
+const $=i=>document.getElementById(i);let me=null,N={},M={},shift=null,hb=null,t0=0,tm=null;const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
+function wa(){window.open('https://wa.me/'+ADMIN_WHATSAPP+'?text='+encodeURIComponent('مرحباً، أنا السائق: '+me.name+' - '+me.phone),'_blank')}
+function forgotD(){window.open('https://wa.me/'+ADMIN_WHATSAPP+'?text='+encodeURIComponent('أنا سائق ونسيت الرمز السري. رقمي: '+$('p').value),'_blank')}
+function doLogin(){mailFor($('p').value,'d').then(m=>auth.signInWithEmailAndPassword(m,$('k').value)).catch(e=>alert(
+ ['auth/invalid-credential','auth/user-not-found','auth/wrong-password'].includes(e.code)?'الرقم أو كلمة السر غلط، أو الإدارة لم تضف حسابك بعد':
+ e.code=='auth/network-request-failed'?'تأكد من الإنترنت':'خطأ: '+e.code))}
+auth.onAuthStateChanged(async u=>{
+ if(u&&!/@driver\.khedni\.app$/.test(u.email)){await auth.signOut();return}
+ $('login').style.display=u?'none':'block';$('app').style.display=u?'block':'none';if(!u)return;
+ const d=await db.collection('drivers').doc(u.uid).get();
+ if(!d.exists){await auth.signOut();alert('حسابك مسجّل لكن الإدارة لم تفعّله. اطلب من الإدارة إعادة إضافتك');return}
+ me={id:u.uid,...d.data()};
+ let pe=false;try{pe=(await db.collection('profiles').doc(u.uid).get()).exists}catch(e){alert('تعذر قراءة بياناتك ('+e.code+'). تأكد من تحديث قواعد Firestore')}
+ me.hasProfile=pe;
+ if(!me.carType||!pe||!me.fuel||!me.city){$('app').style.display='none';$('ct').style.display='block';$('ctype').style.display=me.carType?'none':'block';$('cfuel').style.display=me.fuel?'none':'block';$('ccity').style.display=me.city?'none':'block';$('cprof').style.display=pe?'none':'block';return}
+ start()});
+let started=0;
+function start(){if(started)return;started=1;window.initPush&&initPush('driver',me.id);$('hi').textContent='أهلاً '+me.name+' — '+(me.carType=='vip'?'سيارة VIP':'سيارة عادية')+' — '+(me.fuel=='diesel'?'مازوت':'بنزين')+' — '+me.city;
+ db.collection('orders').where('status','==','new').where('carType','==',me.carType).where('city','==',me.city).onSnapshot(s=>{N={};s.forEach(x=>N[x.id]=x.data());draw()},e=>alert(e.message));
+ db.collection('orders').where('driverId','==',me.id).onSnapshot(s=>{M={};s.forEach(x=>{const o=x.data();if(['accepted','arrived'].includes(o.status))M[x.id]=o});draw()},e=>alert(e.message));resume()}
+$('dcity').innerHTML='<option value="">اختر المدينة</option>'+Object.keys(CITIES).map(c=>`<option>${c}</option>`).join('');
+let selT=null,selF=null;const ph={};
+function pickF(t){selF=t;$('fu-g').style.background=t=='gasoline'?'#ff7a00':'#8a8a8a';$('fu-d').style.background=t=='diesel'?'#ff7a00':'#8a8a8a'}
+function pickT(t){selT=t;$('ty-r').style.background=t=='regular'?'#ff7a00':'#8a8a8a';$('ty-v').style.background=t=='vip'?'#ff7a00':'#8a8a8a'}
+function img(file,max){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');
+ c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.7))};i.onerror=rej;i.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
+async function prev(inp,id,max){const f=inp.files[0];if(!f)return;try{ph[id]=await img(f,max);const e=$(id);e.src=ph[id];e.style.display='block'}catch(x){alert('تعذر قراءة الصورة')}}
+async function saveProf(){const t=me.carType||selT,f=me.fuel||selF,ci=me.city||$('dcity').value,n=$('cn').value.trim(),p=$('cp').value.trim(),need=!me.hasProfile;
+ if(!t||!f||!ci||(need&&(!n||!p||!ph.p1||!ph.p2)))return alert('أكمل كل الحقول'+(need?' واختر الصورتين':''));
+ try{const u={};if(!me.carType)u.carType=t;if(!me.fuel)u.fuel=f;if(!me.city)u.city=ci;
+  if(Object.keys(u).length)await db.collection('drivers').doc(me.id).update(u);me.carType=t;me.fuel=f;me.city=ci;
+  if(need){await db.collection('profiles').doc(me.id).set({carName:n,plate:p,carPhoto:ph.p1,photo:ph.p2,name:me.name});me.hasProfile=true}
+  $('ct').style.display='none';$('app').style.display='block';start()}
+ catch(e){alert('تعذر الحفظ: '+(e.code||e.message)+(e.code=='permission-denied'?'\nغالباً قواعد Firestore ما انحدثت. حدّثها ثم أعد تحميل الصفحة وجرّب.':''))}}
+function draw(){const all={...(shift?N:{}),...M},l=$('list');l.innerHTML='';
+ Object.keys(all).forEach(id=>{const o=all[id],e=document.createElement('div');e.className='c';
+  const nav=`https://www.google.com/maps/dir/?api=1&destination=${o.from.lat},${o.from.lng}`;
+  e.innerHTML=`<h3>${o.price.toLocaleString('ar')} ${PRICING.currency} · ${o.km} كم${o.carType=='vip'?' · VIP':''} · ${o.pay=='wallet'?'مدفوع (محفظة)':'كاش'}</h3><div>من: ${esc(o.from.text)}</div><div>إلى: ${esc(o.to.text)}</div>`+
+  (o.status=='new'?`<button onclick="act('${id}','accepted')">قبول الطلب</button>`:
+   `<div class="m">${esc(o.name)} ${esc(o.phone)}</div><a href="${nav}" target="_blank">موقع الزبون بالخريطة</a> <a href="tel:${esc(o.phone)}" style="margin-inline-start:14px">اتصال</a>`+
+   (o.status=='accepted'?`<button onclick="act('${id}','arrived')">وصلت للزبون</button><button style="background:#e53935" onclick="rel('${id}')">إلغاء الرحلة</button>`:`<button onclick="act('${id}','done')">إنهاء الرحلة</button>`));
+  l.appendChild(e)});if(!l.children.length)l.innerHTML=shift?'<p class="m">لا يوجد طلبات حالياً</p>':'<p class="m">اضغط الزر فوق (تبدأ الشغل) حتى تستلم الطلبات</p>'}
+let wid=null,lastP=null,lastT=0,gpsWarn=0,lastC=null;
+function pushLoc(id){if(lastC)db.collection('orders').doc(id).update({driverLoc:lastC}).catch(()=>{})}
+function track(){if(!navigator.geolocation||wid!=null)return;
+ wid=navigator.geolocation.watchPosition(p=>{const n=Date.now(),c=p.coords,mv0=(lastC={lat:c.latitude,lng:c.longitude}),mv=lastP?Math.hypot((c.latitude-lastP.lat)*111000,(c.longitude-lastP.lng)*90000):1e9;
+  if(n-lastT<20000||(mv<15&&n-lastT<90000))return;lastT=n;lastP={lat:c.latitude,lng:c.longitude};
+  db.collection('locations').doc(me.id).set({lat:c.latitude,lng:c.longitude,t:ts()}).catch(()=>{});Object.keys(M).forEach(id=>pushLoc(id))},
+  ()=>{if(!gpsWarn){gpsWarn=1;alert('فعّل الموقع (GPS) وأعطِ المتصفح صلاحية الموقع حتى تظهر للإدارة')}},{enableHighAccuracy:true,maximumAge:10000,timeout:20000})}
+function untrack(){if(wid!=null){navigator.geolocation.clearWatch(wid);wid=null}lastP=null;lastT=0;db.collection('locations').doc(me.id).delete().catch(()=>{})}
+function setUI(){const b=$('tgl');b.textContent=shift?'شغّال الآن — اضغط للإيقاف':'متوقف — اضغط لتبدأ الشغل';b.style.background=shift?'#ff7a00':'#8a8a8a';b.style.fontSize='19px';b.style.padding='18px';
+ $('sess').textContent=shift?'مدة هالجلسة: '+Math.floor((Date.now()-t0)/60000)+' دقيقة (خلّي التطبيق مفتوح أثناء الشغل)':'';draw()}
+function goOn(id,t){track();shift=id;t0=t;clearInterval(hb);clearInterval(tm);hb=setInterval(beat,120000);tm=setInterval(setUI,30000);setUI()}
+function goOff(){untrack();shift=null;clearInterval(hb);clearInterval(tm);setUI()}
+function beat(){if(shift)db.collection('shifts').doc(shift).update({last:ts()}).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat()});
+async function toggle(){const b=$('tgl');b.disabled=true;try{
+ if(!shift){window.askPush&&askPush(true);const r=await db.collection('shifts').add({did:me.id,name:me.name,start:ts(),last:ts(),end:null});goOn(r.id,Date.now())}
+ else{await db.collection('shifts').doc(shift).update({end:ts(),last:ts()});goOff()}}
+ catch(e){alert('تعذر التنفيذ: '+(e.code||e.message))}b.disabled=false}
+async function resume(){try{const s=await db.collection('shifts').where('did','==',me.id).where('end','==',null).get();let fresh=null;
+ for(const d of s.docs){const x=d.data(),l=x.last&&x.last.toMillis?x.last.toMillis():0;
+  if(!fresh&&Date.now()-l<180000&&x.start)fresh=d;else await d.ref.update({end:x.last||x.start}).catch(()=>{})}
+ if(fresh)goOn(fresh.id,fresh.data().start.toMillis());else setUI()}catch(e){setUI()}}
+async function rel(id){if(!await uiConfirm('إلغاء الرحلة وإرجاع الطلب لباقي السواقين؟','نعم، ألغِ',true))return;const D=firebase.firestore.FieldValue.delete();
+ try{await db.collection('orders').doc(id).update({status:'new',driverId:D,driverName:D,driverPhone:D,driverLoc:D})}catch(e){alert('تعذر الإلغاء: '+(e.code||e.message))}}
+async function act(id,st){if(st=='accepted'&&!shift)return alert('فعّل زر "تبدأ الشغل" أولاً');const r=db.collection('orders').doc(id);
+ try{await db.runTransaction(async t=>{const o=(await t.get(r)).data();
+  if(st=='accepted'){if(o.status!='new')throw'taken';t.update(r,{status:st,driverId:me.id,driverName:me.name,driverPhone:me.phone})}else t.update(r,{status:st})})}
+ catch(e){alert(e=='taken'?'الطلب أُخذ من سائق آخر':e.message);return}if(st=='accepted')pushLoc(id)}
+</script><script>(function(){const b=document.createElement('div');b.style.cssText='position:fixed;left:12px;right:12px;bottom:16px;background:#d32f2f;color:#fff;border-radius:14px;padding:12px;z-index:9999;display:none;text-align:center;font-family:Cairo,sans-serif';document.body.appendChild(b);
+const f=m=>{b.textContent='في خطأ، جرّب مرة تانية ('+m+')';b.style.display='block';clearTimeout(f.t);f.t=setTimeout(()=>b.style.display='none',5000)};
+addEventListener('error',e=>f(e.message));addEventListener('unhandledrejection',e=>f((e.reason&&e.reason.message)||e.reason))})();
+function togglePw(id,b){const i=document.getElementById(id),s=i.type=='password';i.type=s?'text':'password';b.textContent=s?'إخفاء':'إظهار'}</script>
+</body></html>

@@ -1,261 +1,197 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#0a0a0a">
-<title>لوحة الإدارة</title>
-<link rel="icon" href="logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
-</head>
-<body style="padding-bottom:40px">
-
-<header class="top">
-  <img src="logo.svg" alt="شعار">
-  <div><div class="name">لوحة الإدارة</div><div class="tag">Z&amp;E</div></div>
-</header>
-
-<div class="screen hidden" id="denied">
-  <div class="box">
-    <p class="err">هذا الحساب ليس حساب إدارة.</p>
-    <button class="btn block" style="margin-top:12px" id="logoutDenied">تسجيل الخروج</button>
-  </div>
-</div>
-
-<div class="screen hidden" id="app">
-  <div class="tabs">
-    <button class="btn ghost active" data-t="prod">المنتجات</button>
-    <button class="btn ghost" data-t="orders">الطلبات</button>
-    <button class="btn ghost" data-t="users">المستخدمون</button>
-    <button class="btn ghost" data-t="settings">الإعدادات</button>
-  </div>
-
-  <section id="s-prod">
-    <div class="box">
-      <h3 class="section-title" id="formTitle">إضافة منتج</h3>
-      <input type="hidden" id="editId">
-      <label>اسم المنتج</label>
-      <input id="pName" placeholder="مثال: ساعة ذكية">
-
-      <label>الصفات (كل صفة في سطر بهذا الشكل: الاسم: القيمة)</label>
-      <textarea id="pAttr" rows="4" placeholder="اللون: أسود&#10;الخامة: ستانلس&#10;الضمان: سنة"></textarea>
-
-      <label>الوصف (اختياري)</label>
-      <textarea id="pDesc" rows="3"></textarea>
-
-      <label>السعر</label>
-      <input id="pPrice" placeholder="مثال: 149 ريال">
-      <label class="toggle"><input type="checkbox" id="pAsk"> السعر عند الطلب (يظهر بدل السعر)</label>
-
-      <label>شارة اختيارية</label>
-      <input id="pBadge" placeholder="مثال: جديد أو خصم">
-
-      <label>صورة المنتج</label>
-      <input type="file" id="pFile" accept="image/*">
-      <p class="hint">يفضّل صورة أقل من 5 ميجا</p>
-      <img id="preview" class="preview">
-
-      <button class="btn block" id="saveProd">حفظ المنتج</button>
-      <button class="btn ghost block hidden" id="cancelEdit" style="margin-top:8px">إلغاء التعديل</button>
-      <p class="msg" id="prodMsg"></p>
-    </div>
-    <div id="prodList"></div>
-  </section>
-
-  <section id="s-orders" class="hidden"><div id="ordersList"></div></section>
-  <section id="s-users" class="hidden"><div id="usersList"></div></section>
-
-  <section id="s-settings" class="hidden">
-    <div class="box">
-      <label>اسم المتجر</label><input id="shopName">
-      <label>الشعار النصي</label><input id="tagline">
-      <label>رقم واتساب للتواصل (مع رمز الدولة، بدون +)</label>
-      <input id="whatsapp" dir="ltr" placeholder="966500000000">
-      <button class="btn block" id="saveSettings">حفظ الإعدادات</button>
-      <p class="msg" id="setMsg"></p>
-    </div>
-  </section>
-</div>
-
-<script type="module">
-  import { auth, db, storage, ADMIN_UID } from "./firebase-config.js";
-  import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-  import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
-
-  const $ = id => document.getElementById(id);
-  const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  let currentImage = "";
-  let pickedFile = null;
-
-  onAuthStateChanged(auth, user => {
-    if (!user) { location.href = "login.html"; return; }
-    if (user.uid !== ADMIN_UID) { $("denied").classList.remove("hidden"); return; }
-    $("app").classList.remove("hidden");
-    loadSettings(); loadProducts(); loadOrders(); loadUsers();
-  });
-  $("logoutDenied").onclick = async () => { await signOut(auth); location.href = "login.html"; };
-
-  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
-    document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("active"));
-    b.classList.add("active");
-    ["prod","orders","users","settings"].forEach(t => $("s-" + t).classList.toggle("hidden", t !== b.dataset.t));
-  });
-
-  async function loadSettings() {
-    const s = (await getDoc(doc(db, "settings", "main"))).data() || {};
-    $("shopName").value = s.shopName || "";
-    $("tagline").value = s.tagline || "";
-    $("whatsapp").value = s.whatsapp || "";
-  }
-  $("saveSettings").onclick = async () => {
-    await setDoc(doc(db, "settings", "main"), {
-      shopName: $("shopName").value.trim(),
-      tagline: $("tagline").value.trim(),
-      whatsapp: $("whatsapp").value.replace(/\D/g, "")
-    }, { merge: true });
-    $("setMsg").className = "msg ok";
-    $("setMsg").textContent = "تم حفظ الإعدادات";
-  };
-
-  $("pFile").onchange = e => {
-    pickedFile = e.target.files[0] || null;
-    if (!pickedFile) return;
-    $("preview").src = URL.createObjectURL(pickedFile);
-    $("preview").style.display = "block";
-  };
-  $("pAsk").onchange = () => { $("pPrice").disabled = $("pAsk").checked; };
-
-  function parseAttr(text) {
-    return text.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
-      const i = l.indexOf(":");
-      return i > -1 ? { k: l.slice(0, i).trim(), v: l.slice(i + 1).trim() } : { k: l, v: "" };
-    }).filter(a => a.k);
-  }
-
-  function resetForm() {
-    ["editId","pName","pAttr","pDesc","pPrice","pBadge"].forEach(i => $(i).value = "");
-    $("pAsk").checked = false; $("pPrice").disabled = false;
-    $("pFile").value = ""; pickedFile = null; currentImage = "";
-    $("preview").style.display = "none";
-    $("formTitle").textContent = "إضافة منتج";
-    $("saveProd").textContent = "حفظ المنتج";
-    $("cancelEdit").classList.add("hidden");
-  }
-  $("cancelEdit").onclick = resetForm;
-
-  $("saveProd").onclick = async () => {
-    const name = $("pName").value.trim();
-    if (!name) { $("prodMsg").className = "msg err"; $("prodMsg").textContent = "اكتب اسم المنتج"; return; }
-    $("saveProd").disabled = true;
-    $("prodMsg").className = "msg"; $("prodMsg").textContent = "جارٍ الحفظ...";
-    try {
-      let image = currentImage;
-      if (pickedFile) {
-        const path = `products/${Date.now()}_${pickedFile.name.replace(/[^\w.-]/g, "_")}`;
-        const snap = await uploadBytes(ref(storage, path), pickedFile, { contentType: pickedFile.type });
-        image = await getDownloadURL(snap.ref);
-      }
-      const ask = $("pAsk").checked;
-      const data = {
-        name,
-        attributes: parseAttr($("pAttr").value),
-        description: $("pDesc").value.trim(),
-        askPrice: ask,
-        price: ask ? "" : $("pPrice").value.trim(),
-        badge: $("pBadge").value.trim(),
-        image
-      };
-      const editId = $("editId").value;
-      if (editId) await updateDoc(doc(db, "products", editId), data);
-      else await addDoc(collection(db, "products"), { ...data, createdAt: serverTimestamp() });
-      resetForm();
-      $("prodMsg").className = "msg ok"; $("prodMsg").textContent = "تم حفظ المنتج";
-      loadProducts();
-    } catch (e) {
-      $("prodMsg").className = "msg err"; $("prodMsg").textContent = "تعذر الحفظ: " + e.message;
-    }
-    $("saveProd").disabled = false;
-  };
-
-  async function loadProducts() {
-    const snap = await getDocs(query(collection(db, "products"), orderBy("createdAt", "desc")));
-    const list = $("prodList");
-    list.innerHTML = "";
-    snap.forEach(d => {
-      const p = d.data();
-      const row = document.createElement("div");
-      row.className = "admin-item";
-      row.innerHTML = `
-        <div style="display:flex;gap:10px;align-items:center">
-          ${p.image ? `<img class="thumb" src="${esc(p.image)}">` : `<div class="thumb"></div>`}
-          <div><strong>${esc(p.name)}</strong><br><small>${p.askPrice ? "السعر عند الطلب" : esc(p.price)}</small></div>
-        </div>
-        <div style="display:flex;gap:6px">
-          <button class="btn ghost" data-e>تعديل</button>
-          <button class="btn danger" data-d>حذف</button>
-        </div>`;
-      row.querySelector("[data-e]").onclick = () => {
-        $("editId").value = d.id;
-        $("pName").value = p.name || "";
-        $("pAttr").value = (p.attributes || []).map(a => `${a.k}: ${a.v}`).join("\n");
-        $("pDesc").value = p.description || "";
-        $("pAsk").checked = !!p.askPrice;
-        $("pPrice").value = p.price || "";
-        $("pPrice").disabled = !!p.askPrice;
-        $("pBadge").value = p.badge || "";
-        currentImage = p.image || "";
-        pickedFile = null; $("pFile").value = "";
-        $("preview").src = currentImage;
-        $("preview").style.display = currentImage ? "block" : "none";
-        $("formTitle").textContent = "تعديل المنتج";
-        $("saveProd").textContent = "حفظ التعديل";
-        $("cancelEdit").classList.remove("hidden");
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      };
-      row.querySelector("[data-d]").onclick = async () => {
-        if (confirm("حذف هذا المنتج؟")) { await deleteDoc(doc(db, "products", d.id)); loadProducts(); }
-      };
-      list.appendChild(row);
-    });
-  }
-
-  const STATUSES = ["جديد", "قيد التجهيز", "تم الشحن", "مكتمل", "ملغي"];
-  async function loadOrders() {
-    const snap = await getDocs(collection(db, "orders"));
-    const items = [];
-    snap.forEach(d => items.push({ id: d.id, ...d.data() }));
-    items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-    const list = $("ordersList");
-    list.innerHTML = items.length ? "" : `<p class="msg" style="text-align:center;margin-top:30px">لا توجد طلبات بعد</p>`;
-    items.forEach(o => {
-      const row = document.createElement("div");
-      row.className = "admin-item";
-      row.style.flexDirection = "column";
-      row.style.alignItems = "stretch";
-      row.innerHTML = `
-        <div><strong>${esc(o.productName)}</strong> — ${esc(o.price)}<br>
-        <small>${esc(o.customerName)} • ${esc(o.customerPhone)}</small></div>
-        <select>${STATUSES.map(s => `<option ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}</select>`;
-      row.querySelector("select").onchange = async e => {
-        await updateDoc(doc(db, "orders", o.id), { status: e.target.value });
-      };
-      list.appendChild(row);
-    });
-  }
-
-  async function loadUsers() {
-    const snap = await getDocs(collection(db, "users"));
-    const list = $("usersList");
-    list.innerHTML = snap.empty ? `<p class="msg" style="text-align:center;margin-top:30px">لا يوجد مستخدمون بعد</p>` : "";
-    snap.forEach(d => {
-      const u = d.data();
-      const row = document.createElement("div");
-      row.className = "admin-item";
-      row.innerHTML = `<div><strong>${esc(u.name)}</strong><br><small dir="ltr">${esc(u.phone)} • ${esc(u.email)}</small></div>`;
-      list.appendChild(row);
-    });
-  }
-</script>
-</body>
-</html>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>خدني - الإدارة</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>.eye{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:auto!important;background:none!important;color:#ff7a00!important;padding:6px 8px!important;margin:0!important;font-size:13px;font-weight:700;box-shadow:none!important;border:0}.dc{display:flex;gap:10px;align-items:center;margin:8px 0}.av{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#eee}.cp{width:84px;height:56px;border-radius:12px;object-fit:cover;background:#eee}.pinm{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;white-space:nowrap;transform:translate(-50%,-100%);font-family:Cairo,sans-serif}.pinm b{background:var(--c);color:#fff;border-radius:12px;padding:3px 10px;font-size:12px}.pinm i{width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:13px solid var(--c)}#cm{position:fixed;inset:0;background:#0007;z-index:300;display:flex;align-items:center;justify-content:center;padding:20px}.mb{background:#fff;border-radius:18px;padding:18px;width:100%;max-width:380px}.mb h3{margin:0 0 4px}.mb .g{margin-top:8px}
+#nt{position:fixed;left:12px;right:12px;bottom:16px;background:#2e7d32;color:#fff;border-radius:14px;padding:12px;z-index:400;text-align:center;display:none}
+#dv{position:fixed;inset:0;background:#f6f6f6;z-index:100;overflow:auto;padding:14px}[hidden]{display:none!important}body{margin:0;background:#f6f6f6;color:#1f1f1f;font-family:Cairo,sans-serif;padding:14px}
+.c{background:#fff;box-shadow:0 1px 6px #0002;border-radius:16px;padding:12px;margin:8px 0}input,button{font:inherit;border:0;border-radius:10px;padding:10px;margin:3px 0;width:100%}
+input{background:#ececec;color:#1f1f1f}button{background:#ff7a00;color:#fff;font-weight:700}.r{background:#e53935}.m{color:#777;font-size:14px}
+.s{display:flex;gap:8px}.s div{flex:1;background:#fff;box-shadow:0 1px 6px #0002;border-radius:14px;padding:10px;text-align:center}.s b{display:block;font-size:22px;color:#ff7a00}
+.tb{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}textarea{font:inherit;border:0;border-radius:10px;padding:10px;margin:3px 0;width:100%;background:#ececec;color:#1f1f1f;min-height:90px}.tb button{background:#fff;color:#1f1f1f;box-shadow:0 1px 6px #0002;padding:9px 2px;font-size:13px;flex:1 0 28%}.tb .on{background:#ff7a00;color:#fff}.g{display:flex;gap:6px}</style></head><body>
+<div id="lg"><h2>دخول الإدارة</h2><input id="em" type="email" placeholder="الإيميل"><div style="position:relative"><input id="pw" type="password" placeholder="كلمة السر" style="padding-left:75px"><button type="button" class="eye" onclick="togglePw('pw',this)">إظهار</button></div><button onclick="lg()">دخول</button><button style="background:none;color:#ff7a00" onclick="forgotA()">نسيت كلمة السر؟</button></div>
+<div id="ad" hidden>
+<div class="m" id="who" style="margin-bottom:6px"></div><div class="c" id="err" hidden style="background:#ffebee;color:#c62828"></div>
+<div class="s"><div><b id="n1">0</b>طلبات اليوم</div><div><b id="n2">0</b>منتهية</div><div><b id="n3">0</b>الأرباح</div></div>
+<div class="tb"><button data-s="o" class="on">الطلبات</button><button data-s="d">السواقين</button><button data-s="u">الزبائن</button><button data-s="c">الحسم</button><button data-s="p">التسعيرة</button><button data-s="q">المساعد</button></div>
+<section id="so"></section>
+<section id="sd" hidden><div class="c"><input id="dn" placeholder="اسم السائق"><input id="dp" type="tel" placeholder="رقم موبايله"><input id="dk" placeholder="كلمة السر (بتنحفظ بهالجهاز بعد أول مرة)"><button onclick="addD()">إضافة سائق</button></div><div id="dl"></div></section>
+<section id="su" hidden>
+<button style="background:#1f1f1f;margin-bottom:8px" onclick="window.open('https://dashboard.onesignal.com/','_blank')">إرسال إشعار للزبائن (لوحة OneSignal)</button>
+<div class="c"><b>شحن رصيد سريع</b><input id="qp" type="tel" list="phl" placeholder="رقم الزبون (اختر من القائمة)"><datalist id="phl"></datalist><input id="qa" type="number" placeholder="المبلغ"><button onclick="quick()">شحن الرصيد</button></div>
+<div class="m" id="ucount" style="margin:10px 0"></div>
+<input id="uq" placeholder="بحث باسم الزبون أو رقمه" oninput="drawU()"><div id="ul"></div></section>
+<section id="sc" hidden><div class="c"><input id="cn" placeholder="الكود (حروف إنجليزية وأرقام)"><input id="cp" type="number" placeholder="نسبة الحسم %"><button onclick="addC()">إضافة كود</button></div><div id="cl"></div></section>
+<section id="sp" hidden>
+<div class="c"><b>أسعار الوقود والتسعيرة المقترحة</b>
+<input id="fp" type="number" placeholder="سعر ليتر البنزين (بالليرة)">
+<input id="fpd" type="number" placeholder="سعر ليتر المازوت (بالليرة)">
+<input id="fc" type="number" placeholder="استهلاك سيارة البنزين: لتر لكل 100 كم (مثلاً 8)">
+<input id="fcd" type="number" placeholder="استهلاك سيارة المازوت: لتر لكل 100 كم (مثلاً 6)">
+<input id="fm" type="number" placeholder="نسبة الصيانة وربح السائق فوق كلفة الوقود % (مثلاً 150)">
+<button onclick="saveF()">حفظ أسعار الوقود</button>
+<button style="background:#1f1f1f" onclick="calcF()">احسب سعر الكيلومتر المقترح</button>
+<div id="fr" class="m" style="margin-top:6px"></div></div>
+<div class="c"><b>تعبئة تلقائية للجدول</b><input id="pk" type="number" placeholder="سعر الكيلومتر الواحد (مثلاً 200)"><input id="pv" type="number" placeholder="زيادة سيارة VIP % (مثلاً 10)"><button onclick="fillP()">تعبئة الجدول تلقائياً</button></div>
+<div class="m" style="margin:8px 0">كل خانة هي سعر الرحلة لحد هالمسافة. عدّل أي سعر يدوياً ثم اضغط حفظ.</div>
+<button onclick="saveP()">حفظ التسعيرة</button><div id="pl" style="margin-top:8px"></div></section>
+<section id="sq" hidden>
+<div class="c"><b>إضافة سؤال وجواب لمساعد خدني</b>
+<input id="faqk" placeholder="كلمات مفتاحية مفصولة بفاصلة (مثلاً: ساعات العمل، دوام، مفتوحين)">
+<input id="faqq" placeholder="عنوان زر سريع (اختياري، مثلاً: ساعات العمل)">
+<textarea id="faqa" placeholder="الجواب اللي بيظهر للزبون"></textarea>
+<label style="display:block;margin:4px 0"><input id="faqw" type="checkbox" style="width:auto;margin-inline-end:6px">أظهر زر واتساب مع الجواب</label>
+<button onclick="addQ()">إضافة</button></div><div id="fl"></div></section>
+<button class="r" onclick="auth.signOut()">خروج</button></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<div id="cm" hidden><div class="mb"><h3 id="cmt"></h3><div class="m" id="cmb"></div>
+<input id="cma" type="number" inputmode="numeric" placeholder="أدخل المبلغ المراد شحنه">
+<div class="m" style="font-size:13px">لخصم مبلغ اكتب رقماً سالباً، مثل 1000-</div>
+<div class="g"><button onclick="doCharge()">شحن</button><button style="background:#8a8a8a" onclick="$('cm').hidden=true">إلغاء</button></div></div></div>
+<div id="nt"></div>
+<div id="dv" hidden><div class="g" style="align-items:center;margin-bottom:8px"><h3 id="dvn" style="flex:1;margin:0"></h3><button style="width:90px" onclick="closeD()">إغلاق</button></div><div id="dvi"></div><div id="dm" style="height:55vh;border-radius:16px;margin-top:8px"></div><button class="r" style="margin-top:10px" onclick="resetProf()">حذف بيانات السيارة (ليعيد السائق إدخالها)</button></div>
+<script>window.APP="admin"</script>
+<script src="config.js"></script>
+<script>
+const $=i=>document.getElementById(i),inc=firebase.firestore.FieldValue.increment;let started=0,US=[],OR={},DR=[],SH=[],DM=null,DL=null,curD=null,curLoc=null,dun=null,fitted=false,rc={k:'',c:null},ptk=0,curProf=null;
+async function forgotA(){const e=$('em').value.trim();if(!e)return alert('اكتب إيميلك بخانة الإيميل أول');try{await auth.sendPasswordResetEmail(e);alert('بعتنا رابط تغيير كلمة السر لإيميلك. شوف الوارد والرسائل المزعجة.')}catch(x){alert('تعذر الإرسال: '+(x.code||x.message))}}
+const lg=()=>auth.signInWithEmailAndPassword($('em').value,$('pw').value).catch(()=>alert('بيانات غلط'));
+auth.onAuthStateChanged(u=>{$('lg').hidden=!!u;$('ad').hidden=!u;$('who').textContent=u?'مسجّل دخول بالإيميل: '+u.email:'';if(u&&!started){started=1;go()}});
+document.querySelectorAll('.tb button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tb button').forEach(x=>x.classList.toggle('on',x==b));
+ ['o','d','u','c','p','q'].forEach(k=>$('s'+k).hidden=k!=b.dataset.s)});
+async function addD(){const n=$('dn').value.trim(),p=$('dp').value,k=$('dk').value;if(!n||!p||k.length<6)return alert('أكمل البيانات (كلمة السر 6 أحرف على الأقل)');
+ try{const sec=firebase.apps.find(a=>a.name=='sec')||firebase.initializeApp(firebaseConfig,'sec');
+  const key=phoneKey(p,'d');let g=0;try{const gs=await db.collection('phones').doc(key).get();if(gs.exists)g=gs.data().gen||0}catch(e){}
+  let c;try{c=await sec.auth().createUserWithEmailAndPassword(mail(p,'d',g),k)}catch(e){if(e.code!='auth/email-already-in-use')throw e;
+   try{c=await sec.auth().signInWithEmailAndPassword(mail(p,'d',g),k)}catch(e2){
+    if(!['auth/invalid-credential','auth/wrong-password'].includes(e2.code))throw e2;
+    if(!await uiConfirm('الرقم مسجل بكلمة سر مختلفة. بدك تنشئ له حساباً جديداً بكلمة السر اللي كتبتها؟ (بيتحذف سجله القديم من قائمة السواقين وبيعيد إدخال بيانات سيارته)','إنشاء حساب جديد',true))return;
+    g++;await db.collection('phones').doc(key).set({gen:g,updated:firebase.firestore.FieldValue.serverTimestamp()});
+    c=await sec.auth().createUserWithEmailAndPassword(mail(p,'d',g),k)}}
+  await sec.auth().signOut();
+  await db.collection('drivers').doc(c.user.uid).set({name:n,phone:p},{merge:true});DR.filter(d=>d.id!=c.user.uid&&nrm(d.data().phone)==nrm(p)).forEach(d=>d.ref.delete());localStorage.dpw=k;$('dn').value=$('dp').value='';alert('تمت إضافة السائق: '+n)}
+ catch(e){alert(['auth/invalid-credential','auth/wrong-password'].includes(e.code)?'الرقم مسجّل سابقاً بكلمة سر مختلفة. اكتب كلمة السر القديمة أو احذف حسابه من Firebase ثم أضفه من جديد':e.message)}}
+async function refundO(id){const o=OR[id];if(!o||o.refunded||!await uiConfirm('إرجاع '+o.price+' '+PRICING.currency+' لمحفظة الزبون '+o.name+'؟','إرجاع المبلغ'))return;
+ const b=db.batch();b.update(db.collection('orders').doc(id),{refunded:true});b.update(db.collection('users').doc(o.uid),{balance:inc(o.price)});await b.commit()}
+async function cancelO(id){const o=OR[id];if(!o||['done','cancelled'].includes(o.status)||!await uiConfirm('إلغاء هذا الطلب؟','نعم، ألغِ',true))return;
+ const b=db.batch();b.update(db.collection('orders').doc(id),o.pay=='wallet'?{status:'cancelled',refunded:true}:{status:'cancelled'});
+ if(o.pay=='wallet'&&o.uid)b.update(db.collection('users').doc(o.uid),{balance:inc(o.price)});await b.commit()}
+const nrm=p=>String(p).replace(/\D/g,'').replace(/^(963|0+)/,'');
+async function quick(){const p=nrm($('qp').value),v=+$('qa').value;if(!p||!v)return alert('اكتب الرقم والمبلغ');
+ const m=US.filter(x=>nrm(x.phone)==p);if(!m.length)return alert('هالرقم غير مسجل بالتطبيق');if(m.length>1)return alert('في أكثر من زبون بنفس الرقم: '+m.map(x=>x.name).join('، ')+'. اشحن من قائمة الزبائن مباشرة.');const u=m[0];
+ charge(u.id,v)}
+function drawU(){$('ucount').textContent='عدد الزبائن المسجلين: '+US.length;const q=$('uq').value.trim(),qd=q.replace(/\D/g,'');$('phl').innerHTML=US.map(u=>`<option value="${esc(u.phone)}">${esc(u.name)}</option>`).join('');$('ul').innerHTML='';
+ US.filter(u=>!q||String(u.name).includes(q)||(qd&&String(u.phone).replace(/\D/g,'').includes(qd))).forEach(u=>{const e=document.createElement('div');e.className='c';
+  e.innerHTML=`<b>${esc(u.name)}</b> ${esc(u.phone)}${u.city?' · '+esc(u.city):''}<div class="m">${u.createdAt?'سجّل بتاريخ '+new Date(u.createdAt.seconds*1000).toLocaleDateString('ar'):''}</div><div>الرصيد: <b>${(u.balance||0).toLocaleString('ar')}</b> ${PRICING.currency}</div><button onclick="charge('${u.id}')">شحن رصيد</button><button style="background:#1f1f1f" onclick="resetAcc('${u.id}')">إعادة ضبط الحساب (نسي كلمة السر)</button><button class="r" onclick="delU('${u.id}')">حذف هذا الحساب</button>`;$('ul').appendChild(e)})}
+async function resetAcc(id){const u=US.find(x=>x.id==id);if(!u)return;
+ const ph=await uiPrompt('رقم الدخول اللي بيستخدمه '+u.name+' (تأكد منه)',u.phone,'09xxxxxxxx');if(!ph)return;
+ const key=phoneKey(ph);if(key.length<8)return alert('رقم غير صحيح');
+ if(!await uiConfirm('رح يُطلب من '+u.name+' يسجّل "حساب جديد" بنفس الرقم، وحسابه القديم ما رح يتفتح. رصيده القديم ('+(u.balance||0).toLocaleString('ar')+') بتنقله له بعد ما يسجّل. تأكدت من هويته؟','نعم، تابع',true))return;
+ try{const ref=db.collection('phones').doc(key),s=await ref.get(),g=(s.exists?s.data().gen||0:0)+1;
+  await ref.set({gen:g,updated:firebase.firestore.FieldValue.serverTimestamp()});
+  note('تم. خلّي الزبون يسجّل "حساب جديد" بنفس رقمه. رصيده القديم: '+(u.balance||0).toLocaleString('ar'))}
+ catch(e){alert('تعذر التنفيذ: '+(e.code||e.message))}}
+async function delU(id){const u=US.find(x=>x.id==id);if(!u)return;
+ if(!await uiConfirm('حذف حساب '+u.name+' ('+(u.balance||0).toLocaleString('ar')+' '+PRICING.currency+' رصيد)؟ استخدمها لتنظيف الحساب القديم بعد نقل رصيده.','حذف',true))return;
+ try{await db.collection('users').doc(id).delete();note('تم حذف الحساب')}catch(e){alert('تعذر الحذف: '+(e.code||e.message))}}
+let cmId=null;
+function charge(id,v){const u=US.find(x=>x.id==id);if(!u)return;cmId=id;$('cmt').textContent='شحن رصيد '+u.name;
+ $('cmb').textContent='الرصيد الحالي: '+(u.balance||0).toLocaleString('ar')+' '+PRICING.currency;$('cma').value=v||'';$('cm').hidden=false;setTimeout(()=>$('cma').focus(),100)}
+function note(t){const e=$('nt');e.textContent=t;e.style.display='block';clearTimeout(note.t);note.t=setTimeout(()=>e.style.display='none',3500)}
+async function doCharge(){const v=+$('cma').value,id=cmId,u=US.find(x=>x.id==id);if(!v||!u)return alert('اكتب المبلغ');$('cm').hidden=true;
+ try{await db.collection('users').doc(id).update({balance:inc(v)});
+  await db.collection('wallet_log').add({uid:id,amount:v,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  $('qp').value=$('qa').value='';note('تم: رصيد '+u.name+' صار '+((u.balance||0)+v).toLocaleString('ar')+' '+PRICING.currency)}
+ catch(e){alert('تعذر الشحن: '+(e.code||e.message))}}
+async function addC(){const c=$('cn').value.trim().toUpperCase(),p=+$('cp').value;if(!/^[A-Z0-9]+$/.test(c)||!(p>0&&p<=100))return alert('كود بحروف إنجليزية/أرقام ونسبة 1-100');
+ await db.collection('codes').doc(c).set({percent:p,active:true});$('cn').value=$('cp').value=''}
+const fail=n=>e=>{$('err').hidden=false;$('err').textContent='تعذر قراءة '+n+' ('+e.code+')'+(e.code=='permission-denied'?' — الإيميل المكتوب بقواعد Firestore لازم يطابق بالضبط: '+auth.currentUser.email:'')},watch=(q,n,fn)=>q.onSnapshot(fn,fail(n));
+const setCity=(id,c)=>c&&db.collection('drivers').doc(id).update({city:c}),setT=(id,t)=>db.collection('drivers').doc(id).update({carType:t}),tg=(id,a)=>db.collection('codes').doc(id).update({active:a}),delC=async id=>{if(await uiConfirm('حذف هذا الكود؟','حذف',true))db.collection('codes').doc(id).delete()};
+const hrs=ms=>(ms/36e5).toFixed(1);
+function drawD(){$('dl').innerHTML='';const now=Date.now(),today=new Date().toDateString();
+ DR.forEach(d=>{const x=d.data();let tot=0,td=0,on=false;
+  SH.filter(h=>h.did==d.id).forEach(h=>{const st=h.start&&h.start.toMillis();if(!st)return;const en=h.end?h.end.toMillis():(h.last?h.last.toMillis():st);const ms=Math.max(0,en-st);
+   tot+=ms;if(new Date(st).toDateString()==today)td+=ms;if(!h.end&&h.last&&now-h.last.toMillis()<5*60000)on=true});
+  const e=document.createElement('div');e.className='c';
+  e.innerHTML=`<b>${esc(x.name)}</b> — ${esc(x.phone)} <span style="color:${on?'#2e7d32':'#999'};font-weight:700">${on?'● شغّال الآن':'○ متوقف'}</span>
+  <div class="m">${x.carType=='vip'?'سيارة VIP':x.carType?'سيارة عادية':'لم يحدد نوع سيارته بعد'} — ${x.fuel=='diesel'?'مازوت':x.fuel=='gasoline'?'بنزين':'وقود غير محدد'} — ${esc(x.city||'مدينة غير محددة')}</div>
+  <select onchange="setCity('${d.id}',this.value)"><option value="">غيّر مدينة السائق</option>${Object.keys(CITIES).map(c=>`<option>${c}</option>`).join('')}</select><div class="m">ساعات اليوم: <b>${hrs(td)}</b> — آخر 30 يوم: <b>${hrs(tot)}</b></div><div style="color:#ff7a00;font-weight:700">اضغط هنا لمتابعة موقعه ورحلته ›</div>
+  ${x.carType?`<button onclick="setT('${d.id}','${x.carType=='vip'?'regular':'vip'}')">تغيير إلى ${x.carType=='vip'?'عادية':'VIP'}</button>`:''}`;
+  const b=document.createElement('button');b.className='r';b.textContent='حذف';b.onclick=async()=>{if(await uiConfirm('تأكيد الحذف؟','حذف',true))d.ref.delete()};e.appendChild(b);e.style.cursor='pointer';e.onclick=ev=>{if(!['BUTTON','SELECT','OPTION'].includes(ev.target.tagName))showD(d.id)};$('dl').appendChild(e)})}
+const mk=(p,t,c)=>L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="pinm" style="--c:${c}"><b>${t}</b><i></i></div>`}),interactive:false});
+async function routeOf(pts){try{const ac=new AbortController();setTimeout(()=>ac.abort(),6000);
+ const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${pts.map(p=>p.lng+','+p.lat).join(';')}?overview=full&geometries=geojson`,{signal:ac.signal});
+ const j=await r.json(),x=j.routes&&j.routes[0];return x?{coords:x.geometry.coordinates.map(a=>[a[1],a[0]])}:null}catch(e){return null}}
+const ago=ms=>{const m=Math.round((Date.now()-ms)/60000);return m<1?'الآن':'منذ '+m+' دقيقة'};
+function calc(did){let tot=0,td=0,on=false;const now=Date.now(),today=new Date().toDateString();
+ SH.filter(h=>h.did==did).forEach(h=>{const st=h.start&&h.start.toMillis();if(!st)return;const en=h.end?h.end.toMillis():(h.last?h.last.toMillis():st);const ms=Math.max(0,en-st);
+  tot+=ms;if(new Date(st).toDateString()==today)td+=ms;if(!h.end&&h.last&&now-h.last.toMillis()<5*60000)on=true});return{tot,td,on}}
+function showD(id){curProf=null;db.collection('profiles').doc(id).get().then(s=>{curProf=s.exists?s.data():null;paintD()}).catch(()=>{});curD=id;fitted=false;rc={k:'',c:null};curLoc=null;$('dv').hidden=false;
+ if(!DM){DM=L.map('dm').setView([34.8,38.6],7);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(DM);DL=L.layerGroup().addTo(DM)}
+ setTimeout(()=>{DM.invalidateSize();paintD()},150);
+ if(dun)dun();dun=db.collection('locations').doc(id).onSnapshot(s=>{curLoc=s.exists?s.data():null;paintD()},fail('الموقع'))}
+async function resetProf(){if(!curD||!await uiConfirm('حذف بيانات سيارة هالسائق؟ رح يُطلب منه إدخالها من جديد.','حذف',true))return;await db.collection('profiles').doc(curD).delete();curProf=null;paintD()}
+function closeD(){$('dv').hidden=true;if(dun){dun();dun=null}curD=null}
+async function paintD(){if(!curD||!DM)return;const d=DR.find(z=>z.id==curD);if(!d)return;const x=d.data(),st=calc(curD),tk=++ptk;
+ const o=Object.keys(OR).map(k=>({id:k,...OR[k]})).find(v=>v.driverId==curD&&['accepted','arrived'].includes(v.status));
+ const lt=curLoc&&curLoc.t&&curLoc.t.toMillis?curLoc.t.toMillis():0;
+ $('dvn').textContent=x.name;
+ const prof=curProf?`<div class="dc" style="margin-top:8px"><img class="av"><img class="cp"><div><b>${esc(curProf.carName)}</b><div>النمرة: <b>${esc(curProf.plate)}</b></div></div></div>`:'<div class="m">ما أدخل بيانات سيارته بعد</div>';
+ $('dvi').innerHTML=`<div class="c">${esc(x.phone)} — ${x.carType=='vip'?'سيارة VIP':'سيارة عادية'} — ${x.fuel=='diesel'?'مازوت':x.fuel=='gasoline'?'بنزين':'وقود غير محدد'}<div>${st.on?'<b style="color:#2e7d32">● شغّال الآن</b>':'○ متوقف'}</div>
+ <div class="m">ساعات اليوم: <b>${hrs(st.td)}</b> — آخر 30 يوم: <b>${hrs(st.tot)}</b></div>
+ <div class="m">${curLoc?'آخر موقع: '+ago(lt):'ما في موقع (لازم يكون شغّال والتطبيق مفتوح وإذن الموقع مفعّل)'}</div>${prof}</div>`+
+ (o?`<div class="c"><b>${o.status=='accepted'?'رايح يستلم الزبون':'معه الزبون بالطريق للوجهة'}</b><div>الزبون: ${esc(o.name)} — ${esc(o.phone)}</div><div class="m">من: ${esc(o.from.text)}</div><div class="m">إلى: ${esc(o.to.text)}</div><div class="m">${o.price} ${PRICING.currency} · ${o.pay=='wallet'?'محفظة':'كاش'}</div></div>`:'<div class="c m">ما معه رحلة حالياً</div>');
+ if(curProf){const im=$('dvi').querySelectorAll('img');if(im[0])im[0].src=curProf.photo||'';if(im[1])im[1].src=curProf.carPhoto||''}
+ DL.clearLayers();const loc=curLoc?{lat:curLoc.lat,lng:curLoc.lng}:null;let wp=[];
+ if(o){if(o.status=='accepted'){wp=loc?[loc,o.from,o.to]:[o.from,o.to];mk(o.from,'من','#ff7a00').addTo(DL)}else wp=loc?[loc,o.to]:[o.from,o.to];mk(o.to,'إلى','#1f1f1f').addTo(DL)}
+ if(loc)mk(loc,esc(x.name),'#2e7d32').addTo(DL);
+ const key=curD+(o?o.id+o.status:'')+(loc?Math.round(loc.lat*300)+','+Math.round(loc.lng*300):'');
+ if(wp.length>1){if(rc.k!=key){const R=await routeOf(wp);if(tk!=ptk)return;rc={k:key,c:R&&R.coords}}if(rc.c)L.polyline(rc.c,{color:'#ff7a00',weight:5,opacity:.85}).addTo(DL)}
+ const all=[...(loc?[loc]:[]),...(o?[o.from,o.to]:[])].map(p=>[p.lat,p.lng]);
+ if(!fitted&&all.length){DM.fitBounds(all,{padding:[40,40],maxZoom:16});fitted=true}}
+async function saveF(){const pg=+$('fp').value,pd=+$('fpd').value;if(!(pg>0)&&!(pd>0))return alert('اكتب سعر البنزين أو المازوت');
+ await db.collection('settings').doc('fuel').set({price:pg||0,dprice:pd||0,cons:+$('fc').value||8,dcons:+$('fcd').value||6,margin:+$('fm').value||150,updated:firebase.firestore.FieldValue.serverTimestamp()});alert('تم حفظ أسعار الوقود')}
+function calcF(){const pg=+$('fp').value,pd=+$('fpd').value,cg=+$('fc').value||8,cd=+$('fcd').value||6,m=(+$('fm').value||150)/100;
+ if(!(pg>0)&&!(pd>0))return alert('اكتب سعر البنزين أو المازوت');
+ const fg=pg*cg/100,fd=pd*cd/100,kg=pg>0?rnd(fg*(1+m)):0,kd=pd>0?rnd(fd*(1+m)):0;
+ let ng=0,nd=0;DR.forEach(d=>{const f=d.data().fuel;if(f=='diesel')nd++;else if(f=='gasoline')ng++});
+ let k=kg||kd;if(kg&&kd)k=(ng+nd)>0?rnd((kg*ng+kd*nd)/(ng+nd)):rnd((kg+kd)/2);
+ $('pk').value=k;
+ $('fr').innerHTML=(kg?`سيارة بنزين: كلفة الوقود لكل كم <b>${Math.round(fg)}</b> ← سعر مقترح <b>${kg}</b><br>`:'')+(kd?`سيارة مازوت: كلفة الوقود لكل كم <b>${Math.round(fd)}</b> ← سعر مقترح <b>${kd}</b><br>`:'')+
+ `سعر الكيلومتر الموحّد المقترح: <b>${k}</b>${kg&&kd?` (متوسط حسب عدد السواقين: ${ng} بنزين، ${nd} مازوت)`:''} — انحط بخانة "سعر الكيلومتر الواحد" تحت.<br>أمثلة أجرة المواطن: 1 كم = ${rnd(k)} — 3 كم = ${rnd(k*3)} — 5 كم = ${rnd(k*5)} — 10 كم = ${rnd(k*10)}<br>هاد مجرد اقتراح وما انحفظ شي. إذا عجبك اضغط "تعبئة الجدول تلقائياً" ثم "حفظ التسعيرة". وإذا شايفه غالي على المواطن خفّض النسبة % وأعد الحساب.`}
+async function addQ(){const k=$('faqk').value.split(/[,،]/).map(x=>x.trim()).filter(Boolean),a=$('faqa').value.trim();
+ if(!k.length||!a)return alert('اكتب كلمة مفتاحية وجواباً');
+ await db.collection('faq').add({k,a,q:$('faqq').value.trim(),wa:$('faqw').checked,t:firebase.firestore.FieldValue.serverTimestamp()});
+ $('faqk').value=$('faqq').value=$('faqa').value='';$('faqw').checked=false;alert('تمت الإضافة، بيظهر للزبائن فوراً')}
+function drawQ(s){$('fl').innerHTML='';s.forEach(d=>{const x=d.data(),e=document.createElement('div');e.className='c';
+ e.innerHTML=`<b>${esc((x.k||[]).join('، '))}</b>${x.q?`<div class="m">زر: ${esc(x.q)}</div>`:''}<div style="white-space:pre-line;margin-top:4px">${esc(x.a)}</div>`;
+ const b=document.createElement('button');b.className='r';b.textContent='حذف';b.onclick=async()=>{if(await uiConfirm('تأكيد الحذف؟','حذف',true))d.ref.delete()};e.appendChild(b);$('fl').appendChild(e)})}
+function drawP(t){$('pl').innerHTML=BOUNDS.map((b,i)=>`<div class="g" style="align-items:center"><span style="width:95px;flex:none">حتى ${b} كم</span><input id="p${i}" type="number" value="${t?t[i]:''}"></div>`).join('')}
+function fillP(){const k=+$('pk').value;if(!k)return alert('اكتب سعر الكيلومتر');BOUNDS.forEach((b,i)=>$('p'+i).value=rnd(k*b))}
+async function saveP(){const t=BOUNDS.map((b,i)=>+$('p'+i).value);if(t.some(x=>!(x>0)))return alert('كل الخانات لازم تكون أرقام أكبر من صفر');
+ await db.collection('settings').doc('pricing').set({table:t,vip:1+(+$('pv').value||0)/100,updated:firebase.firestore.FieldValue.serverTimestamp()});alert('تم حفظ التسعيرة')}
+function go(){$('dk').value=localStorage.dpw||'';
+ drawP(BOUNDS.map(b=>rnd(PRICING.perKm*b)));$('pk').value=PRICING.perKm;$('pv').value=Math.round((PRICING.vip-1)*100);
+ watch(db.collection('settings').doc('pricing'),'التسعيرة',s=>{if(s.exists){const d=s.data();drawP(d.table);$('pv').value=Math.round((d.vip-1)*100)}});
+ watch(db.collection('settings').doc('fuel'),'أسعار الوقود',s=>{if(s.exists){const d=s.data();$('fp').value=d.price||'';$('fpd').value=d.dprice||'';$('fc').value=d.cons||'';$('fcd').value=d.dcons||'';$('fm').value=d.margin||''}});
+ watch(db.collection('faq'),'أسئلة المساعد',drawQ);
+ watch(db.collection('drivers'),'السواقين',s=>{DR=s.docs;drawD();paintD()});
+ watch(db.collection('shifts').where('start','>',firebase.firestore.Timestamp.fromDate(new Date(Date.now()-30*864e5))),'ساعات العمل',s=>{SH=s.docs.map(d=>d.data());drawD();paintD()});setInterval(drawD,60000);
+ watch(db.collection('users'),'الزبائن',s=>{US=s.docs.map(d=>({id:d.id,...d.data()}));drawU()});
+ watch(db.collection('codes'),'الأكواد',s=>{$('cl').innerHTML='';s.forEach(d=>{const x=d.data(),e=document.createElement('div');e.className='c';
+  e.innerHTML=`<b>${esc(d.id)}</b> — ${x.percent}% — ${x.active?'فعّال':'موقوف'}<div class="g"><button onclick="tg('${d.id}',${!x.active})">${x.active?'إيقاف':'تفعيل'}</button><button class="r" onclick="delC('${d.id}')">حذف</button></div>`;$('cl').appendChild(e)})});
+ watch(db.collection('orders').orderBy('createdAt','desc').limit(60),'الطلبات',s=>{$('so').innerHTML='';OR={};let t=0,dn=0,sum=0;const today=new Date().toDateString();
+  s.forEach(d=>{const o=d.data();OR[d.id]=o;if(o.createdAt&&o.createdAt.toDate().toDateString()==today){t++;if(o.status=='done'){dn++;sum+=o.price}}
+   const e=document.createElement('div');e.className='c';
+   e.innerHTML=`<b>${STATUS[o.status]}</b> · ${o.price} ${PRICING.currency}${o.carType=='vip'?' · VIP':''}${o.city?' · '+esc(o.city):''} · ${o.pay=='wallet'?'محفظة':'كاش'}${o.code?' · كود '+esc(o.code):''}<div class="m">${esc(o.name)} ${esc(o.phone)}</div><div class="m">${esc(o.from.text)} ← ${esc(o.to.text)}</div><div class="m">${o.driverName?'السائق: '+esc(o.driverName):''}</div>`;
+   if(o.status=='cancelled'&&o.pay=='wallet'&&!o.refunded)e.insertAdjacentHTML('beforeend',`<button onclick="refundO('${d.id}')">ألغاه الزبون — إرجاع المبلغ للمحفظة (${o.price})</button>`);
+   if(o.status!='done'&&o.status!='cancelled')e.insertAdjacentHTML('beforeend',`<button class="r" onclick="cancelO('${d.id}')">إلغاء${o.pay=='wallet'?' (مع إرجاع المبلغ)':''}</button>`);
+   $('so').appendChild(e)});$('n1').textContent=t;$('n2').textContent=dn;$('n3').textContent=sum.toLocaleString('ar');paintD()})}
+</script><script>(function(){const b=document.createElement('div');b.style.cssText='position:fixed;left:12px;right:12px;bottom:16px;background:#d32f2f;color:#fff;border-radius:14px;padding:12px;z-index:9999;display:none;text-align:center;font-family:Cairo,sans-serif';document.body.appendChild(b);
+const f=m=>{b.textContent='في خطأ، جرّب مرة تانية ('+m+')';b.style.display='block';clearTimeout(f.t);f.t=setTimeout(()=>b.style.display='none',5000)};
+addEventListener('error',e=>f(e.message));addEventListener('unhandledrejection',e=>f((e.reason&&e.reason.message)||e.reason))})();
+function togglePw(id,b){const i=document.getElementById(id),s=i.type=='password';i.type=s?'text':'password';b.textContent=s?'إخفاء':'إظهار'}</script>
+</body></html>

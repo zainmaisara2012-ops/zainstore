@@ -1,270 +1,342 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0a0a0a">
-<title>Z&amp;E</title>
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="logo.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="logo.svg">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-
-<header class="top">
-  <img src="logo.svg" alt="شعار">
-  <div>
-    <div class="name" id="shopName">Z&amp;E</div>
-    <div class="tag" id="tagline"></div>
-  </div>
-</header>
-
-<div class="install hidden" id="installBar">
-  <img src="logo.svg" alt="">
-  <div class="install-txt"><strong>ثبّت التطبيق</strong><span id="installTxt">للوصول السريع من شاشة جوالك</span></div>
-  <button class="btn" id="installBtn">تثبيت</button>
-  <button class="install-x" id="installClose">✕</button>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>خدني</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#ffffff">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#ff7a00;--t:#1f1f1f;--m:#7a7a7a}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input{-webkit-user-select:text;user-select:text}
+html,body{height:100%;margin:0;background:#fff;color:var(--t);font-family:Cairo,sans-serif}
+#map{position:fixed;inset:0}
+.card{position:fixed;left:12px;right:12px;background:#fff;border-radius:20px;padding:14px;box-shadow:0 4px 24px #0003;z-index:1000}
+#top{top:calc(12px + env(safe-area-inset-top,0px))}#bot{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0}.row+.row{border-top:1px solid #eee}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}.f{background:var(--g)}.t{background:#1f1f1f}
+.row span{flex:1;font-size:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.m{color:var(--m)}
+#pin{position:fixed;left:50%;top:50%;transform:translate(-50%,-100%);z-index:999;pointer-events:none;text-align:center}
+#pin b{display:block;background:var(--g);color:#fff;border-radius:18px;padding:6px 16px;font-size:14px}
+#pin i{display:block;width:4px;height:22px;background:var(--g);margin:0 auto}
+button,input{font:inherit}
+button.main{width:100%;background:var(--g);color:#fff;border:0;border-radius:14px;padding:14px;font-weight:700;font-size:17px}
+button.sec{background:none;border:0;color:var(--m);padding:8px;width:100%}
+input{width:100%;background:#f2f2f2;border:0;color:var(--t);border-radius:12px;padding:12px;margin:5px 0}
+.big{font-size:22px;font-weight:700;color:var(--g)}.old{text-decoration:line-through;color:var(--m);font-size:14px}
+.chips{display:flex;gap:8px;margin:8px 0}.chip{flex:1;border:2px solid #eee;background:#fff;border-radius:12px;padding:9px;font-weight:700}
+.chip.on{border-color:var(--g);color:var(--g)}.chip:disabled{opacity:.5}
+.cr{display:flex;gap:8px;align-items:center}.cr button{flex:none;background:#1f1f1f;color:#fff;border:0;border-radius:12px;padding:12px 16px}
+.wa{position:fixed;right:12px;top:calc(150px + env(safe-area-inset-top,0px));z-index:1000;background:#fff;color:var(--t);border:0;border-radius:24px;padding:9px 14px;box-shadow:0 2px 12px #0003;font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px}
+.wa svg{width:18px;height:18px;fill:#25d366}
+.pane{position:fixed;inset:0 0 calc(64px + env(safe-area-inset-bottom,0px)) 0;background:#f6f6f6;z-index:1500;overflow:auto;display:none;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px))}
+.pane h2{margin:4px 0 14px}
+.trip{background:#fff;border-radius:16px;padding:12px;margin:8px 0;box-shadow:0 1px 6px #0002}.trip b{color:var(--g)}.trip .m{float:left}.trip .pr{font-weight:700;margin-top:4px}
+.hd{background:linear-gradient(135deg,#ff7a00,#ffa24d);color:#fff;border-radius:22px;padding:20px}.hd h2{margin:0}.hd div{opacity:.9}
+.w{background:#fff;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 1px 6px #0002}
+.lr{background:#fff;border:0;width:100%;text-align:right;border-radius:14px;padding:14px;margin:6px 0;box-shadow:0 1px 6px #0002;font-weight:700}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:2000;background:#fff;border-top:1px solid #eee;display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
+#nav button{flex:1;background:none;border:0;padding:8px 0;height:64px;color:var(--m);font-size:12px;font-weight:700}
+#nav svg{display:block;margin:0 auto 2px;width:24px;height:24px;fill:currentColor}#nav .on{color:var(--g)}
+#auth{position:fixed;inset:0;background:#fff;z-index:3000;display:none;align-items:center;justify-content:center;padding:24px}
+#auth>div{width:100%;max-width:380px}.logo{font-size:56px;font-weight:700;color:var(--g);text-align:center;line-height:1.2}.logo small{display:block;font-size:14px;color:var(--t);letter-spacing:8px}
+.tabs{display:flex;margin:18px 0 8px;background:#f2f2f2;border-radius:14px;padding:4px}.tabs button{flex:1;border:0;background:none;padding:10px;border-radius:11px;font-weight:700}.tabs .on{background:#fff;color:var(--g);box-shadow:0 1px 4px #0002}
+#sr,#ov{position:fixed;inset:0;background:#f6f6f6;z-index:4000;display:none;padding:12px;padding-top:calc(12px + env(safe-area-inset-top,0px));overflow:auto}
+.sh{display:flex;gap:8px;align-items:center}.sh button{flex:none;background:#fff;border:0;border-radius:12px;padding:12px 16px;box-shadow:0 1px 6px #0002;font-weight:700}
+.grp{background:#fff;border-radius:18px;box-shadow:0 1px 6px #0002;margin:12px 0;overflow:hidden}
+.grp button{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;border-top:1px solid #eee;padding:15px;font-weight:700;text-align:right;color:var(--t)}
+.grp button:first-child{border-top:0}.grp button:after{content:'‹';color:#bbb;font-size:22px}
+.pinm{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;white-space:nowrap;transform:translate(-50%,-100%);font-family:Cairo,sans-serif}.pinm b{background:var(--c);color:#fff;border-radius:12px;padding:3px 10px;font-size:12px}.pinm i{width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-top:13px solid var(--c)}
+.dc{display:flex;gap:10px;align-items:center;margin:8px 0}.av{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#eee}.cp{width:84px;height:56px;border-radius:12px;object-fit:cover;background:#eee}
+.locb{position:fixed;left:12px;top:calc(150px + env(safe-area-inset-top,0px));z-index:1000;width:46px;height:46px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 12px #0003;display:flex;align-items:center;justify-content:center}.locb svg{width:26px;height:26px;fill:none;stroke:#ff7a00;stroke-width:2;stroke-linecap:round}
+.aib{position:fixed;right:12px;top:calc(204px + env(safe-area-inset-top,0px));z-index:1000;background:#ff7a00;color:#fff;border:0;border-radius:24px;padding:9px 14px;box-shadow:0 2px 12px #0003;font-weight:700;font-size:14px}
+#ai{position:fixed;inset:0;background:#f6f6f6;z-index:4100;display:none;flex-direction:column}
+#ai .sh{padding:12px;padding-top:calc(12px + env(safe-area-inset-top,0px));background:#fff;box-shadow:0 1px 6px #0002}
+#ams{flex:1;overflow:auto;display:flex;flex-direction:column;padding:8px 0}
+.bm{max-width:86%;padding:10px 12px;border-radius:16px;margin:5px 12px;white-space:pre-line;line-height:1.8;font-size:15px}
+.bm.bot{background:#fff;box-shadow:0 1px 4px #0002;align-self:flex-start}.bm.me{background:#ff7a00;color:#fff;align-self:flex-end}
+.ach{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px;max-height:30vh;overflow:auto}.ach button{background:#fff;border:1px solid #ffd2a6;color:#ff7a00;border-radius:16px;padding:7px 12px;font-weight:700;font-size:13px}
+.ir{display:flex;gap:8px;padding:10px 12px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));background:#fff}.ir input{margin:0}.ir button{flex:none;background:#ff7a00;color:#fff;border:0;border-radius:12px;padding:0 18px;font-weight:700}
+select{width:100%;background:#f2f2f2;border:0;border-radius:12px;padding:12px;margin:5px 0;font:inherit;color:var(--t)}
+#cs{position:fixed;inset:0;background:#fff;z-index:3500;display:none;align-items:center;justify-content:center;padding:24px}#cs>div{width:100%;max-width:380px;text-align:center}
+.eye{position:absolute;left:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--g);font-weight:700;font-size:13px;padding:6px 8px}
+#toast{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom,0px));left:12px;right:12px;background:#1f1f1f;color:#fff;border-radius:14px;padding:12px;z-index:5000;display:none;text-align:center}
+</style></head><body>
+<div id="map"></div><div id="pin"><b id="pl">من</b><i></i></div>
+<div class="card" id="top">
+ <div class="row" id="rowF"><i class="dot f"></i><span id="fromT" class="m">جاري تحديد موقعك…</span><svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:#999;flex:none"><path d="M10 2a8 8 0 1 0 4.900 14.300l5.400 5.400 1.400-1.400-5.400-5.400A8 8 0 0 0 10 2zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/></svg></div>
+ <div class="row" id="rowT"><i class="dot t"></i><span id="toT" class="m">اكتب أو حدد الوجهة</span><svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:#999;flex:none"><path d="M10 2a8 8 0 1 0 4.900 14.300l5.400 5.400 1.400-1.400-5.400-5.400A8 8 0 0 0 10 2zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/></svg></div>
 </div>
-<section class="screen" id="tab-home">
-  <div class="hero">
-    <span class="hero-kicker">✦ مرحباً بك</span>
-    <h2 class="hero-title">تسوّق <span class="orange">بأناقة</span></h2>
-    <p class="hero-sub">اختيارات مختارة بعناية، واطلب بضغطة واحدة</p>
+<div class="card" id="bot">
+ <div id="flow">
+  <div id="hint" class="m" style="text-align:center;margin-bottom:8px">حرّك الخريطة لتحديد نقطة الانطلاق</div>
+  <div id="info" style="display:none">
+   <div><span class="big" id="pr"></span> <span class="old" id="old"></span></div><div class="m" id="ds"></div>
+   <div class="cr"><input id="cin" placeholder="كود الحسم (اختياري)"><button id="capply">تطبيق</button></div>
+   <div class="chips"><button class="chip on" id="tr">سيارة عادية<br><small id="ptr"></small></button><button class="chip" id="tv">سيارة VIP<br><small id="ptv"></small></button></div>
+   <div class="chips"><button class="chip on" id="cc">كاش</button><button class="chip" id="cw">المحفظة</button></div>
+   <button class="sec" onclick="addFav()" style="padding:2px">حفظ هذه الوجهة بالمفضلة</button>
   </div>
-  <h2 class="section-title">المنتجات</h2>
-  <div class="grid" id="products"></div>
-  <p class="msg" id="emptyMsg" style="text-align:center;margin-top:40px">لا توجد منتجات بعد.</p>
-</section>
-
-<section class="screen hidden" id="tab-orders">
-  <h2 class="section-title">طلباتي</h2>
-  <div id="ordersList"></div>
-  <p id="noOrders" class="msg hidden" style="text-align:center;margin-top:40px">ما عندك طلبات بعد.</p>
-</section>
-
-<section class="screen hidden" id="tab-settings">
-  <h2 class="section-title">الإعدادات</h2>
-  <div class="box">
-    <label>الاسم</label>
-    <div id="uName" style="font-weight:800;margin:4px 0 12px"></div>
-    <label>رقم الجوال</label>
-    <div id="uPhone" dir="ltr" style="font-weight:800;margin:4px 0 12px;text-align:right"></div>
-    <label>البريد الإلكتروني</label>
-    <div id="uEmail" dir="ltr" style="font-weight:800;margin:4px 0;text-align:right"></div>
-  </div>
-  <div class="box">
-    <a class="btn block" id="contactBtn" href="#" target="_blank">تواصل معنا عبر واتساب</a>
-  </div>
-  <div class="box">
-    <button class="btn danger block" id="logoutBtn">تسجيل الخروج</button>
-  </div>
-</section>
-
-<button class="assistant-fab" id="fab"><span class="fab-ic">💬</span><span class="fab-txt">مساعد المتجر</span></button>
-<div class="assistant-panel hidden" id="assistant">
-  <div class="assistant-head">
-    <span>🤖 مساعد المتجر</span>
-    <button id="closeAssistant">✕</button>
-  </div>
-  <div class="chat" id="chat"></div>
-  <div class="assistant-input">
-    <input id="q" placeholder="اكتب سؤالك...">
-    <button class="btn" id="send">إرسال</button>
-  </div>
+  <button class="sec" id="myloc" style="color:var(--g);font-weight:700">الانطلاق من موقعي الحالي</button>
+  <button class="main" id="go">تأكيد نقطة الانطلاق</button>
+  <button class="sec" id="back" style="display:none">رجوع</button>
+ </div>
+ <div id="trk" style="display:none"><div class="big" id="st"></div><div class="m" id="dr"></div><div id="drc"></div><div class="big" id="eta" style="font-size:15px"></div>
+  <div class="m" id="cnote" style="display:none;margin-top:6px">الطلب مدفوع من المحفظة. إذا ألغيته بترجّع لك الإدارة المبلغ لمحفظتك.</div>
+  <button class="sec" id="cancel" style="color:#e53935">إلغاء الطلب</button></div>
 </div>
-
-<nav class="bottom-nav">
-  <button data-tab="tab-home" class="active"><span class="ic">🏠</span>الرئيسية</button>
-  <button data-tab="tab-orders"><span class="ic">📦</span>طلباتي</button>
-  <button data-tab="tab-settings"><span class="ic">⚙️</span>الإعدادات</button>
+<button class="wa" onclick="wa(active?'رقم الطلب: '+active.id:'')"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.600-4-4.700-4.200-.1-.2-1.100-1.500-1.100-2.800s.7-2 1-2.300c.2-.3.500-.3.700-.3h.5c.2 0 .4 0 .6.500l.8 2c.1.2.1.3 0 .5l-.4.600c-.1.1-.3.3-.1.600.2.3.8 1.300 1.700 2.100 1.100 1 2.100 1.300 2.400 1.400.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.900.9c.3.1.5.2.5.3.1.2.1.8-.1 1.400z"/></svg>تواصل مع الإدارة</button>
+<button class="locb" id="locb" aria-label="موقعي"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.500" fill="#ff7a00"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
+<div class="pane" id="pTrips"><h2>رحلاتي</h2><div id="tl"></div></div>
+<div class="pane" id="pMe">
+ <div class="hd"><h2 id="mn"></h2><div id="mph"></div></div>
+ <div class="w"><div class="m">رصيد المحفظة</div><div class="big" id="mb">0</div>
+  <button class="main" style="margin-top:10px;font-size:15px;padding:11px" onclick="wa('بدي أشحن رصيدي. رقمي: '+(me.phone||''))">شحن الرصيد عبر واتساب</button></div>
+ <div class="grp">
+  <button onclick="aiOpen()">مساعد خدني (أسئلة وأجوبة)</button>
+  <button onclick="editProf()">تعديل الملف الشخصي</button>
+  <button onclick="linkMail()">ربط بريد للاسترجاع (للحماية)</button>
+  <button onclick="codeSheet()">كود الحسم</button>
+  <button onclick="favSheet()">العناوين المفضلة</button>
+ </div>
+ <div class="grp">
+  <button onclick="window.askPush&&askPush()">تفعيل الإشعارات</button>
+  <button onclick="shareApp()">شارك التطبيق مع أصدقائك</button>
+  <button onclick="infoSheet('terms')">الشروط والأحكام</button>
+  <button onclick="infoSheet('about')">حولنا</button>
+  <button onclick="wa('')">تواصل معنا</button>
+  <button onclick="wa('ملاحظاتي على التطبيق: ')">قيّم التطبيق</button>
+ </div>
+ <div class="grp"><button style="color:#e53935" onclick="auth.signOut().then(()=>location.reload())">تسجيل الخروج</button></div>
+</div>
+<nav id="nav">
+ <button data-t="map" class="on"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.500A2.500 2.500 0 1 1 12 6.500a2.500 2.500 0 0 1 0 5z"/></svg>اطلب رحلة</button>
+ <button data-t="trips"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg>رحلاتي</button>
+ <button data-t="me"><svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4 0-8 2-8 5v3h16v-3c0-3-4-5-8-5z"/></svg>حسابي</button>
 </nav>
-
-<script type="module">
-  import { auth, db } from "./firebase-config.js";
-  import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { doc, getDoc, getDocs, collection, addDoc, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-  document.addEventListener("contextmenu", e => e.preventDefault());
-  document.addEventListener("selectstart", e => { if (!e.target.closest?.("input,textarea")) e.preventDefault(); });
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
-
-  const $ = id => document.getElementById(id);
-  const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  let settings = {}, me = null, userDoc = {};
-
-  onAuthStateChanged(auth, async user => {
-    if (!user) { location.href = "login.html"; return; }
-    me = user;
-    userDoc = (await getDoc(doc(db, "users", user.uid))).data() || {};
-    await loadSettings();
-    await loadProducts();
-    fillSettings();
-  });
-
-  async function loadSettings() {
-    settings = (await getDoc(doc(db, "settings", "main"))).data() || {};
-    $("shopName").textContent = settings.shopName || "Z&amp;E";
-    $("tagline").textContent = settings.tagline || "";
-    document.title = settings.shopName || "Z&amp;E";
-    $("contactBtn").href = "https://wa.me/" + (settings.whatsapp || "");
-  }
-
-  function fillSettings() {
-    $("uName").textContent = userDoc.name || "-";
-    $("uPhone").textContent = userDoc.phone || "-";
-    $("uEmail").textContent = me.email || "-";
-  }
-
-  async function loadProducts() {
-    const snap = await getDocs(query(collection(db, "products"), orderBy("createdAt", "desc")));
-    const box = $("products");
-    box.innerHTML = "";
-    $("emptyMsg").classList.toggle("hidden", !snap.empty);
-    snap.forEach(d => {
-      const p = d.data();
-      const priceHtml = p.askPrice
-        ? `<span class="price ask">السعر عند الطلب</span>`
-        : `<span class="price">${esc(p.price)}</span>`;
-      const chips = (p.attributes || []).map(a => `<span class="chip">${esc(a.k)}: ${esc(a.v)}</span>`).join("");
-      const c = document.createElement("div");
-      c.className = "card";
-      c.innerHTML = `
-        <div class="img">
-          ${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}">` : ""}
-          ${p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ""}
-        </div>
-        <div class="info">
-          <h3>${esc(p.name)}</h3>
-          ${chips ? `<div class="chips">${chips}</div>` : ""}
-          ${p.description ? `<div class="desc">${esc(p.description)}</div>` : ""}
-          <div class="row">
-            ${priceHtml}
-            <button class="btn" data-order>اطلب الآن</button>
-          </div>
-        </div>`;
-      c.querySelector("[data-order]").onclick = () => orderProduct(d.id, p);
-      box.appendChild(c);
-    });
-  }
-
-  async function orderProduct(id, p) {
-    try {
-      await addDoc(collection(db, "orders"), {
-        uid: me.uid,
-        customerName: userDoc.name || "",
-        customerPhone: userDoc.phone || "",
-        productId: id,
-        productName: p.name,
-        price: p.askPrice ? "عند الطلب" : p.price,
-        status: "جديد",
-        createdAt: serverTimestamp()
-      });
-      alert("تم إرسال طلبك، سنتواصل معك قريباً");
-      if (settings.whatsapp) {
-        const msg = encodeURIComponent(`طلب جديد: ${p.name}\nالسعر: ${p.askPrice ? "عند الطلب" : p.price}\nالاسم: ${userDoc.name}\nالجوال: ${userDoc.phone}`);
-        window.open(`https://wa.me/${settings.whatsapp}?text=${msg}`, "_blank");
-      }
-    } catch (e) {
-      alert("تعذر إرسال الطلب، حاول مرة أخرى");
-    }
-  }
-
-  async function loadOrders() {
-    const snap = await getDocs(query(collection(db, "orders"), where("uid", "==", me.uid)));
-    const items = [];
-    snap.forEach(d => items.push(d.data()));
-    items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-    const list = $("ordersList");
-    list.innerHTML = "";
-    $("noOrders").classList.toggle("hidden", items.length > 0);
-    items.forEach(o => {
-      const date = o.createdAt ? new Date(o.createdAt.seconds * 1000).toLocaleDateString("ar") : "";
-      list.insertAdjacentHTML("beforeend", `
-        <div class="order">
-          <div><strong>${esc(o.productName)}</strong><br><small>${esc(o.price)} • ${date}</small></div>
-          <span class="status">${esc(o.status)}</span>
-        </div>`);
-    });
-  }
-
-  document.querySelectorAll(".bottom-nav button").forEach(btn => {
-    btn.onclick = () => {
-      document.querySelectorAll(".bottom-nav button").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      ["tab-home","tab-orders","tab-settings"].forEach(t => $(t).classList.toggle("hidden", t !== btn.dataset.tab));
-      if (btn.dataset.tab === "tab-orders") loadOrders();
-    };
-  });
-
-  $("logoutBtn").onclick = async () => { await signOut(auth); location.href = "login.html"; };
-
-  const rules = [
-    { k: ["توصيل", "شحن", "يوصل"], a: "نوصّل لكل المدن، ومدة التوصيل من 2 إلى 5 أيام عمل. الشحن يتم تأكيده عند الطلب." },
-    { k: ["سعر", "كم", "ثمن", "تكلفة"], a: "الأسعار مكتوبة على كل منتج. إذا كتب «السعر عند الطلب» تواصل معنا عبر واتساب للتأكد." },
-    { k: ["دفع", "فلوس", "كاش", "تحويل"], a: "نقبل الدفع عند الاستلام والتحويل البنكي. التفاصيل تُؤكد معك عند الطلب." },
-    { k: ["ارجاع", "استرجاع", "استبدال", "عيب"], a: "يمكنك الاسترجاع أو الاستبدال خلال 7 أيام من الاستلام إذا كان المنتج غير مستخدم." },
-    { k: ["طلب", "اطلب", "اشتري", "شراء"], a: "اختر المنتج واضغط «اطلب الآن»، وسيصلك تأكيد الطلب وسنتواصل معك." },
-    { k: ["تواصل", "رقم", "واتساب", "موظف"], a: "تقدر تتواصل معنا عبر واتساب من زر «تواصل معنا» في الإعدادات." },
-    { k: ["مرحبا", "هلا", "السلام", "اهلا"], a: "هلا فيك! كيف أقدر أساعدك اليوم؟" }
-  ];
-
-  function answer(text) {
-    const t = text.toLowerCase();
-    const hit = rules.find(r => r.k.some(w => t.includes(w)));
-    return hit ? hit.a : "ما فهمت سؤالك تماماً. جرّب تسأل عن التوصيل أو الدفع أو الاسترجاع، أو تواصل معنا عبر واتساب.";
-  }
-
-  function addMsg(text, who) {
-    const d = document.createElement("div");
-    d.className = "bubble " + who;
-    d.textContent = text;
-    $("chat").appendChild(d);
-    $("chat").scrollTop = 1e9;
-  }
-
-  addMsg("هلا! أنا مساعد المتجر، اسألني عن التوصيل أو الدفع أو الطلب.", "bot");
-  $("fab").onclick = () => $("assistant").classList.toggle("hidden");
-  $("closeAssistant").onclick = () => $("assistant").classList.add("hidden");
-  const send = () => {
-    const q = $("q").value.trim();
-    if (!q) return;
-    addMsg(q, "me");
-    $("q").value = "";
-    setTimeout(() => addMsg(answer(q), "bot"), 300);
-  };
-  $("send").onclick = send;
-  $("q").addEventListener("keydown", e => { if (e.key === "Enter") send(); });
-
-  // تثبيت التطبيق
-  const installBar = $("installBar");
-  let deferredPrompt = null;
-  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (!isStandalone && !sessionStorage.getItem("installDismissed")) {
-    if (isIOS) {
-      $("installTxt").textContent = "اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية»";
-      $("installBtn").classList.add("hidden");
-      installBar.classList.remove("hidden");
-    }
-  }
-  window.addEventListener("beforeinstallprompt", e => {
-    e.preventDefault();
-    deferredPrompt = e;
-    if (!sessionStorage.getItem("installDismissed")) installBar.classList.remove("hidden");
-  });
-  $("installBtn").onclick = async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
-    installBar.classList.add("hidden");
-  };
-  $("installClose").onclick = () => {
-    sessionStorage.setItem("installDismissed", "1");
-    installBar.classList.add("hidden");
-  };
-  window.addEventListener("appinstalled", () => installBar.classList.add("hidden"));
-</script>
-</body>
-</html>
+<div id="auth"><div>
+ <div class="logo">خدني<small>TAXI</small></div>
+ <div class="tabs"><button id="tIn" class="on">دخول</button><button id="tUp">حساب جديد</button></div>
+ <input id="an" placeholder="الاسم" style="display:none"><select id="acity" style="display:none"></select><input id="aph" type="text" placeholder="رقم الموبايل (أو بريدك إذا ربطته)"><div style="position:relative"><input id="apw" type="password" placeholder="كلمة السر (6 أحرف على الأقل)" style="padding-left:75px"><button type="button" class="eye" onclick="togglePw('apw',this)">إظهار</button></div>
+ <button class="main" id="asub" style="margin-top:8px">دخول</button>
+ <button class="sec" id="forgot">نسيت كلمة السر؟</button>
+</div></div>
+<div id="sr"><div class="sh"><input id="sq" placeholder="اكتب اسم المنطقة أو الشارع…" autocomplete="off"><button id="sx">إغلاق</button></div>
+ <button class="lr" id="sloc" style="color:var(--g)">الانطلاق من موقعي الحالي</button><div id="rs"></div></div>
+<div id="ov"><div class="sh"><h3 id="ot" style="flex:1;margin:0"></h3><button id="ox">إغلاق</button></div><div id="ob" style="margin-top:14px"></div></div>
+<button class="aib" onclick="aiOpen()">مساعد خدني</button>
+<div id="ai"><div class="sh"><h3 style="flex:1;margin:0">مساعد خدني</h3><button onclick="$('ai').style.display='none'">إغلاق</button></div>
+ <div id="ams"></div><div class="ach" id="ach"></div>
+ <div class="ir"><input id="aq" placeholder="اكتب سؤالك عن التطبيق…" autocomplete="off"><button id="asend">إرسال</button></div></div>
+<div id="cs"><div><div class="logo" style="font-size:44px">خدني<small>TAXI</small></div><h3>أهلاً فيك! بأي مدينة أنت؟</h3><div class="m" style="margin-bottom:8px">اختر مدينتك حتى تظهر لك خريطتها وسواقينها</div><select id="cssel"></select><button class="main" id="csb" style="margin-top:8px">متابعة</button></div></div>
+<div id="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="config.js"></script>
+<script src="push.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';e.style.background=/خطأ|تعذر|غلط|غير صحيحة|ما قدرت/.test(t)?'#d32f2f':'#1f1f1f';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',4500)}
+window.onerror=m=>toast('في خطأ بالتطبيق، جرّب مرة تانية ('+m+')');
+addEventListener('unhandledrejection',e=>toast('في خطأ، جرّب مرة تانية ('+((e.reason&&e.reason.message)||e.reason)+')'));
+document.addEventListener('contextmenu',e=>e.preventDefault());
+function wa(x){if(ADMIN_WHATSAPP.includes('000000'))return toast('رقم الواتساب غير مضبوط');
+window.open('https://wa.me/'+ADMIN_WHATSAPP+'?text='+encodeURIComponent('مرحباً، بدي تواصل مع إدارة خدني'+(x?'\n'+x:'')),'_blank')}
+let B=L.latLngBounds([32.2,35.6],[37.45,42.5]);
+$('cssel').innerHTML=$('acity').innerHTML='<option value="">اختر مدينتك</option>'+Object.keys(CITIES).map(c=>`<option>${c}</option>`).join('');
+let curCity=null,gpsOk=false;
+const map=L.map('map',{zoomControl:false,maxBounds:B,maxBoundsViscosity:1,minZoom:6}).setView([34.8,38.6],7);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+let step=0,from=null,to=null,timer,U=null,me={},mode='in',pay='cash',car='regular',pct=0,code='',base=0,active=null,dist=0,hold=null,sTimer,sMode='from',routed=null,lastDrv=null,dk='',dtk=0,dfit=null,stSeen={};const pfCache={};
+navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{const ll=L.latLng(p.coords.latitude,p.coords.longitude);
+ if(B.contains(ll)){gpsOk=true;map.setView(ll,17)}});
+const outMsg=()=>'الموقع خارج مدينتك ('+(me.city||'')+'). إذا انتقلت لمدينة ثانية غيّر مدينتك من «تعديل الملف الشخصي».';
+function applyCity(center){const p=CITIES[me.city];if(!p)return;const r=CITY_R[me.city]||[0.1,0.12],nb=L.latLngBounds([p[0]-r[0],p[1]-r[1]],[p[0]+r[0],p[1]+r[1]]);
+ B=nb;map.setMaxBounds(nb);map.setMinZoom(map.getBoundsZoom(nb));
+ if(center||!nb.contains(map.getCenter()))map.setView(p,13)}
+async function addr(c){try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=ar&lat=${c.lat}&lon=${c.lng}`);
+const j=await r.json();return j.display_name.split('،').slice(0,3).join('، ')}catch(e){return 'موقع على الخريطة'}}
+map.on('moveend',()=>{if(step>1)return;clearTimeout(timer);timer=setTimeout(async()=>{
+ const c=map.getCenter(),el=step?$('toT'):$('fromT'),a=(hold&&c.distanceTo(hold.ll)<40)?hold.name:await addr(c);if(step>1)return;el.textContent=a;el.classList.remove('m')},500)});
+map.fire('moveend');
+const RL=L.layerGroup().addTo(map),DL2=L.layerGroup().addTo(map);
+const mk=(p,t,c)=>L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="pinm" style="--c:${c}"><b>${t}</b><i></i></div>`}),interactive:false});
+async function routeOf(pts){try{const ac=new AbortController();setTimeout(()=>ac.abort(),6000);
+ const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${pts.map(p=>p.lng+','+p.lat).join(';')}?overview=full&geometries=geojson`,{signal:ac.signal});
+ const j=await r.json(),x=j.routes&&j.routes[0];return x?{coords:x.geometry.coordinates.map(a=>[a[1],a[0]]),km:x.distance/1000,min:x.duration/60}:null}catch(e){return null}}
+async function showRoute(f,t,R){RL.clearLayers();mk(f,'من','#ff7a00').addTo(RL);mk(t,'إلى','#1f1f1f').addTo(RL);R=R||await routeOf([f,t]);
+ const o={paddingTopLeft:[30,170],paddingBottomRight:[30,340]};
+ if(R){L.polyline(R.coords,{color:'#ff7a00',weight:6,opacity:.85}).addTo(RL);map.fitBounds(L.latLngBounds(R.coords),o)}else map.fitBounds([[f.lat,f.lng],[t.lat,t.lng]],o)}
+const fin=()=>Math.max(0,rnd(base*(car=='vip'?PRICING.vip:1)*(1-pct/100)));
+function paint(){const f=fin();$('ptr').textContent=rnd(base).toLocaleString('ar')+' '+PRICING.currency;$('ptv').textContent=rnd(base*PRICING.vip).toLocaleString('ar')+' '+PRICING.currency;$('tr').classList.toggle('on',car=='regular');$('tv').classList.toggle('on',car=='vip');$('pr').textContent=f.toLocaleString('ar')+' '+PRICING.currency;$('old').textContent=pct?rnd(base*(car=='vip'?PRICING.vip:1)).toLocaleString('ar'):'';
+ const w=(me.balance||0)>=f;$('cw').disabled=!w;$('cw').textContent='المحفظة'+(w?'':' (الرصيد لا يكفي)');if(!w&&pay=='wallet')pay='cash';
+ $('cw').classList.toggle('on',pay=='wallet');$('cc').classList.toggle('on',pay=='cash')}
+$('tr').onclick=()=>{car='regular';paint()};$('tv').onclick=()=>{car='vip';paint()};
+$('cc').onclick=()=>{pay='cash';paint()};$('cw').onclick=()=>{pay='wallet';paint()};
+$('capply').onclick=async()=>{try{const c=$('cin').value.trim().toUpperCase();if(!c)return;const s=await db.collection('codes').doc(c).get();
+ if(s.exists&&s.data().active){pct=s.data().percent;code=c;toast('تم تطبيق حسم '+pct+'%')}else{pct=0;code='';toast('الكود غير صالح')}paint()}catch(e){toast('تعذر التحقق من الكود')}};
+function reset(){step=0;hold=null;routed=null;DL2.clearLayers();dk='';dfit=null;$('eta').textContent='';lastDrv=null;$('drc').innerHTML='';$('dr').style.display='block';RL.clearLayers();$('myloc').style.display='block';from=to=null;pct=0;code='';pay='cash';car='regular';$('cin').value='';$('pl').textContent='من';$('go').textContent='تأكيد نقطة الانطلاق';$('go').disabled=false;
+ $('hint').style.display='block';$('hint').textContent='حرّك الخريطة لتحديد نقطة الانطلاق';$('info').style.display='none';$('back').style.display='none';
+ $('pin').style.display='block';$('toT').textContent='اكتب أو حدد الوجهة';$('toT').className='m';map.fire('moveend')}
+$('back').onclick=reset;
+$('go').onclick=async()=>{try{
+ const c=map.getCenter();
+ if(step<2&&!B.contains(c))return toast(outMsg());
+ if(step==0){from={lat:c.lat,lng:c.lng,text:$('fromT').textContent};step=1;hold=null;$('myloc').style.display='none';$('pl').textContent='إلى';
+  $('go').textContent='تحديد الوجهة';$('hint').textContent='حرّك الخريطة لتحديد وجهتك';$('back').style.display='block';RL.clearLayers();mk(from,'من','#ff7a00').addTo(RL);map.fire('moveend')}
+ else if(step==1){to={lat:c.lat,lng:c.lng,text:$('toT').textContent};step=2;$('go').disabled=true;dist=km(from,to);
+  const R=await routeOf([from,to]);if(R)dist=R.km;$('go').disabled=false;base=price(dist);
+  $('ds').textContent='المسافة '+dist.toFixed(1)+' كم'+(R?' — حوالي '+Math.round(R.min)+' دقيقة':'');paint();$('info').style.display='block';if(localStorage.savedCode){$('cin').value=localStorage.savedCode;$('capply').click()}$('hint').style.display='none';
+  $('pin').style.display='none';$('go').textContent='اطلب الآن';
+  showRoute(from,to,R)}
+ else{if(!me.city){toast('اختر مدينتك أولاً');editProf();return}window.askPush&&askPush(true);$('go').disabled=true;const ref=db.collection('orders').doc(),b=db.batch(),f=fin();
+  b.set(ref,{uid:U.uid,city:me.city,from,to,name:me.name||'',phone:me.phone||'',price:f,km:+dist.toFixed(1),pay,carType:car,code:code||null,status:'new',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  if(pay=='wallet')b.update(db.collection('users').doc(U.uid),{balance:firebase.firestore.FieldValue.increment(-f)});
+  await b.commit()}
+}catch(e){$('go').disabled=false;toast('خطأ: '+e.message)}};
+$('cancel').onclick=async()=>{if(!active||!await uiConfirm('تأكيد إلغاء الرحلة؟','نعم، ألغِ الرحلة',true))return;db.collection('orders').doc(active.id).update({status:'cancelled'}).then(()=>toast('تم إلغاء الرحلة')).catch(e=>toast('تعذر الإلغاء: '+e.message))};
+let AC=null;
+function unlock(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state=='suspended')AC.resume()}catch(e){}}
+['touchstart','click'].forEach(ev=>document.addEventListener(ev,unlock,{passive:true}));
+function beep(){try{unlock();let t=AC.currentTime;for(let i=0;i<2;i++){const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=900;
+ g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.5,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.25);t+=0.38}}catch(e){}
+ navigator.vibrate&&navigator.vibrate([250,120,250])}
+function beep2(){beep();setTimeout(beep,1600)}
+async function drawDrv(a){const l=a.driverLoc;DL2.clearLayers();$('eta').textContent='';if(!l)return;mk(l,'السائق','#2e7d32').addTo(DL2);
+ if(a.status=='accepted'){const tk=++dtk,R=await routeOf([l,a.from]);if(tk!=dtk||!active||active.id!=a.id)return;
+  if(R){L.polyline(R.coords,{color:'#2e7d32',weight:5,dashArray:'8 8'}).addTo(DL2);$('eta').textContent='السائق بيوصلك خلال حوالي '+Math.max(1,Math.round(R.min))+' دقيقة'}}}
+async function drvCard(id){if(!id){$('drc').innerHTML='';return}
+ if(!pfCache[id]){try{const s=await db.collection('profiles').doc(id).get();pfCache[id]=s.exists?s.data():{}}catch(e){pfCache[id]={}}}
+ const p=pfCache[id],a=active;if(!a||a.driverId!=id)return;
+ if(!p.carName){$('drc').innerHTML='';$('dr').style.display='block';return}
+ $('dr').style.display='none';
+ $('drc').innerHTML=`<div class="dc"><img class="av"><div><b>${esc(a.driverName)}</b><div class="m">${esc(a.driverPhone)}</div></div></div><div class="dc"><img class="cp"><div><b>${esc(p.carName)}</b><div>النمرة: <b>${esc(p.plate)}</b></div></div></div>`;
+ const im=$('drc').querySelectorAll('img');im[0].src=p.photo||'';im[1].src=p.carPhoto||''}
+function view(){const a=active;$('flow').style.display=a?'none':'block';$('trk').style.display=a?'block':'none';$('top').style.display=a?'none':'block';
+ if(a){$('pin').style.display='none';if(routed!=a.id){routed=a.id;showRoute(a.from,a.to)}$('st').textContent=STATUS[a.status];if(a.driverId!=lastDrv){lastDrv=a.driverId||null;drvCard(a.driverId)}
+  const pv=stSeen[a.id];stSeen[a.id]=a.status;if(pv&&pv!='arrived'&&a.status=='arrived'){beep2();toast('وصل السائق! تفضل')}
+  if(a.driverLoc){const k=a.id+a.status+a.driverLoc.lat+a.driverLoc.lng;if(k!=dk){dk=k;
+   if(dfit!=a.id){dfit=a.id;map.fitBounds([[a.driverLoc.lat,a.driverLoc.lng],[a.from.lat,a.from.lng],[a.to.lat,a.to.lng]],{paddingTopLeft:[30,100],paddingBottomRight:[30,330]})}drawDrv(a)}}else{DL2.clearLayers();$('eta').textContent=''}$('dr').textContent=a.driverName?`السائق: ${a.driverName} — ${a.driverPhone}`:'';
+  const cn=a.status=='new'||a.status=='accepted';$('cancel').style.display=cn?'block':'none';$('cancel').textContent='إلغاء الرحلة';$('cnote').style.display=(cn&&a.pay=='wallet')?'block':'none'}}
+function trips(L){$('tl').innerHTML=L.length?'':'<p class="m" style="text-align:center;margin-top:60px">ما عندك رحلات بعد</p>';
+ L.forEach(o=>{const e=document.createElement('div');e.className='trip';const dt=o.createdAt?new Date(o.createdAt.seconds*1000).toLocaleDateString('ar'):'';
+ e.innerHTML=`<b>${STATUS[o.status]}</b><span class="m">${dt}</span><div>${esc(o.from.text)}</div><div class="m">← ${esc(o.to.text)}</div><div class="pr">${o.price.toLocaleString('ar')} ${PRICING.currency}</div>`;$('tl').appendChild(e)})}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x==b));
+ $('pTrips').style.display=b.dataset.t=='trips'?'block':'none';$('pMe').style.display=b.dataset.t=='me'?'block':'none';if(b.dataset.t=='map')map.invalidateSize()});
+function setMode(m){mode=m;$('an').style.display=m=='up'?'block':'none';$('acity').style.display=m=='up'?'block':'none';$('forgot').style.display=m=='in'?'block':'none';$('asub').textContent=m=='up'?'إنشاء حساب':'دخول';$('tIn').classList.toggle('on',m=='in');$('tUp').classList.toggle('on',m=='up')}
+$('tIn').onclick=()=>setMode('in');$('tUp').onclick=()=>setMode('up');
+$('asub').onclick=async()=>{const p=$('aph').value.trim(),w=$('apw').value,n=$('an').value.trim();
+ const isMail=mode=='in'&&p.includes('@');if((!isMail&&p.replace(/\D/g,'').length<9)||w.length<6)return toast('اكتب رقماً صحيحاً وكلمة سر 6 أحرف على الأقل');
+ try{if(mode=='up'){if(!n)return toast('اكتب اسمك');const city=$('acity').value;if(!city)return toast('اختر مدينتك');const c=await auth.createUserWithEmailAndPassword(await mailFor(p),w);
+   await db.collection('users').doc(c.user.uid).set({name:n,phone:p,city,balance:0,createdAt:firebase.firestore.FieldValue.serverTimestamp()})}
+  else await auth.signInWithEmailAndPassword(isMail?p:await mailFor(p),w)}
+ catch(e){toast(e.code=='auth/email-already-in-use'?'الرقم مسجل. اختر «دخول»، وإذا نسيت كلمة السر اضغط «نسيت كلمة السر؟»':e.code=='auth/network-request-failed'?'تعذر الاتصال، تأكد من الإنترنت':(e.code&&e.code.startsWith('auth/'))?('بيانات الدخول غير صحيحة'+(mode=='in'?' — إذا ربطت بريداً بحسابك سجّل دخول ببريدك':'')):'تعذر حفظ بياناتك: '+(e.code||e.message))}};
+auth.onAuthStateChanged(u=>{if(u&&/@driver\.khedni\.app$/.test(u.email)){auth.signOut();return}
+ U=u;$('auth').style.display=u?'none':'flex';if(!u)return;window.initPush&&initPush('customer',u.uid);db.collection('faq').onSnapshot(q=>{EXTRA=q.docs.map(d=>d.data())},()=>{});
+ db.collection('settings').doc('pricing').onSnapshot(s=>{if(s.exists){PT=s.data();if(PT.vip)PRICING.vip=PT.vip;if(step==2){base=price(dist);paint()}}},()=>{});
+ db.collection('users').doc(u.uid).onSnapshot(s=>{me=s.data()||{};if(!s.exists)db.collection('users').doc(u.uid).set({name:'زبون',phone:'0'+u.email.split('@')[0],balance:0,createdAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(e=>toast('تعذر حفظ بياناتك: '+e.code));$('mn').textContent=me.name?'أهلاً، '+me.name:'';if(s.exists&&(!me.name||me.name=='زبون')&&me.city&&!window.askedName){window.askedName=1;setTimeout(editProf,700)}$('mph').textContent=(me.city?me.city+' · ':'')+(me.phone||'');$('cs').style.display=(s.exists&&!me.city)?'flex':'none';if(me.city&&CITIES[me.city]&&me.city!=curCity){curCity=me.city;applyCity(!gpsOk)}
+  $('mb').textContent=(me.balance||0).toLocaleString('ar')+' '+PRICING.currency;if(step==2)paint()});
+ db.collection('orders').where('uid','==',u.uid).onSnapshot(s=>{
+  const Ls=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>((b.createdAt&&b.createdAt.seconds)||9e9)-((a.createdAt&&a.createdAt.seconds)||9e9));
+  const was=active;active=Ls.find(o=>['new','accepted','arrived'].includes(o.status))||null;
+  if(was&&!active)reset();view();trips(Ls)},e=>toast(e.message))});
+const ME=L.layerGroup().addTo(map);
+function useLoc(){if(!navigator.geolocation)return toast('الجهاز لا يدعم تحديد الموقع');toast('جاري تحديد موقعك بدقة…');
+ navigator.geolocation.getCurrentPosition(p=>{const c=p.coords,ll=L.latLng(c.latitude,c.longitude);
+  if(!B.contains(ll))return toast(outMsg());
+  $('sr').style.display='none';hold=null;ME.clearLayers();
+  L.circle(ll,{radius:c.accuracy,color:'#2979ff',weight:1,fillOpacity:.12}).addTo(ME);
+  L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#2979ff',fillOpacity:1}).addTo(ME);
+  map.setView(ll,18);if(step<2)map.fire('moveend');toast('دقة الموقع: ±'+Math.round(c.accuracy)+' متر')},
+  e=>toast(e.code==1?'أعطِ المتصفح صلاحية الموقع من إعدادات الموقع':'فعّل خدمة الموقع (GPS) بالجوال'),{enableHighAccuracy:true,timeout:20000,maximumAge:0})}
+$('locb').onclick=useLoc;
+$('myloc').onclick=useLoc;$('sloc').onclick=useLoc;
+function showFavs(){$('rs').innerHTML='';favs().forEach(x=>{const b=document.createElement('button');b.className='lr';b.textContent='★ '+x.name+' — '+x.text;b.onclick=()=>pick(x.lat,x.lng,x.text);$('rs').appendChild(b)})}
+function openS(m){sMode=m;$('sr').style.display='block';$('sq').value='';showFavs();$('sloc').style.display=m=='from'?'block':'none';setTimeout(()=>$('sq').focus(),150)}
+$('rowF').onclick=()=>{if(step==0)openS('from')};$('rowT').onclick=()=>{if(step==1)openS('to')};
+$('sx').onclick=()=>$('sr').style.display='none';
+function pick(lat,lng,nm){const ll=L.latLng(lat,lng);if(!B.contains(ll))return toast(outMsg());
+ $('sr').style.display='none';hold={ll,name:nm};const el=sMode=='from'?$('fromT'):$('toT');el.textContent=nm;el.classList.remove('m');map.setView(ll,17)}
+$('sq').oninput=()=>{clearTimeout(sTimer);const q=$('sq').value.trim();if(q.length<2){showFavs();return}
+ sTimer=setTimeout(async()=>{try{
+  const vb='&viewbox='+B.getWest()+','+B.getNorth()+','+B.getEast()+','+B.getSouth()+'&bounded=1';
+  const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&accept-language=ar&limit=8&countrycodes=sy'+vb+'&q='+encodeURIComponent(q));
+  const j=await r.json();$('rs').innerHTML=j.length?'':'<p class="m" style="text-align:center;margin-top:30px">ما لقيت نتائج، جرّب اسماً ثانياً أو حدد من الخريطة</p>';
+  j.forEach(x=>{const b=document.createElement('button');b.className='lr';const nm=x.display_name.split('،').slice(0,3).join('، ');b.textContent=nm;b.onclick=()=>pick(+x.lat,+x.lon,nm);$('rs').appendChild(b)})
+ }catch(e){toast('تعذر البحث، تأكد من الإنترنت')}},600)};
+function sheet(t,h){$('ot').textContent=t;$('ob').innerHTML=h;$('ov').style.display='block'}
+$('ox').onclick=()=>$('ov').style.display='none';
+function editProf(){sheet(me.name&&me.name!='زبون'&&me.city?'تعديل الملف الشخصي':'أهلاً فيك! عبّي اسمك ومدينتك',`<input id="en" value="${esc(me.name=='زبون'?'':(me.name||''))}" placeholder="الاسم"><select id="ecity"><option value="">اختر مدينتك</option>${Object.keys(CITIES).map(c=>`<option${me.city==c?' selected':''}>${c}</option>`).join('')}</select><input id="eph" type="tel" value="${esc(me.phone||'')}" placeholder="رقم الموبايل"><div class="m" style="margin:2px 0 12px;font-size:13px">رقم التواصل اللي بيشوفه السائق. رقم تسجيل الدخول بيضل الرقم اللي سجّلت فيه.</div><button class="main" onclick="saveName()">حفظ</button>`)}
+async function saveName(){const n=$('en').value.trim(),ph=$('eph').value.trim(),ct=$('ecity').value;if(!n)return toast('اكتب الاسم');if(!ct)return toast('اختر مدينتك');if(ph.replace(/\D/g,'').length<9)return toast('اكتب رقماً صحيحاً');try{await db.collection('users').doc(U.uid).update({name:n,phone:ph,city:ct});$('ov').style.display='none';toast('تم الحفظ')}catch(e){toast('تعذر الحفظ: '+e.message)}}
+function codeSheet(){const c=localStorage.savedCode;sheet('كود الحسم',`<div class="m" style="margin-bottom:8px">${c?'الكود المحفوظ: <b>'+esc(c)+'</b>':'اكتب الكود لحفظه، وبيتطبق تلقائياً على رحلتك'}</div><input id="sc" placeholder="الكود"><button class="main" onclick="saveCode()">حفظ الكود</button>${c?'<button class="sec" onclick="delCode()">حذف الكود المحفوظ</button>':''}`)}
+function delCode(){localStorage.removeItem('savedCode');codeSheet()}
+async function saveCode(){const c=$('sc').value.trim().toUpperCase();if(!c)return;try{const s=await db.collection('codes').doc(c).get();
+ if(s.exists&&s.data().active){localStorage.savedCode=c;toast('تم حفظ الكود (حسم '+s.data().percent+'%)');codeSheet()}else toast('الكود غير صالح')}catch(e){toast('تعذر التحقق من الكود')}}
+const favs=()=>{try{return JSON.parse(localStorage.favs||'[]')}catch(e){return[]}};
+function favSheet(){const f=favs();sheet('العناوين المفضلة',f.length?'':'<p class="m">ما عندك عناوين محفوظة. حدد وجهتك على الخريطة ثم اضغط "حفظ هذه الوجهة بالمفضلة".</p>');
+ f.forEach((x,i)=>{const d=document.createElement('div');d.className='trip';d.innerHTML=`<b>${esc(x.name)}</b><div class="m" style="float:none">${esc(x.text)}</div>`;
+  const b=document.createElement('button');b.className='sec';b.style.color='#e53935';b.textContent='حذف';b.onclick=()=>{f.splice(i,1);localStorage.favs=JSON.stringify(f);favSheet()};d.appendChild(b);$('ob').appendChild(d)})}
+async function addFav(){if(!to)return;const n=await uiPrompt('اسم العنوان (مثلاً: البيت، الشغل)','','البيت');if(!n)return;const f=favs();f.push({name:n,lat:to.lat,lng:to.lng,text:to.text});localStorage.favs=JSON.stringify(f.slice(-12));toast('تم الحفظ بالمفضلة')}
+function shareApp(){const u=location.origin+location.pathname.replace(/[^/]*$/,'');
+ if(navigator.share)navigator.share({title:'خدني تاكسي',text:'حمّل تطبيق خدني تاكسي بسوريا',url:u}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(u);toast('تم نسخ الرابط')}}
+const INFO={terms:'باستخدامك التطبيق فأنت توافق على: إدخال بيانات صحيحة، احترام السائق والالتزام بموعد الرحلة، الدفع حسب الطريقة المختارة (كاش أو من المحفظة)، وإن الإدارة تحتفظ بحق إيقاف أي حساب يسيء الاستخدام. رصيد المحفظة يُشحن عن طريق الإدارة فقط.',about:'خدني تطبيق تكسي بسوريا، بيوصلك بأقرب سائق بسرعة وبسعر واضح قبل ما تطلب. للاستفسار أو الشكاوى تواصل معنا عبر واتساب.'};
+function infoSheet(k){sheet(k=='terms'?'الشروط والأحكام':'حولنا','<p style="line-height:1.9">'+INFO[k]+'</p>')}
+const vp=()=>Math.round((PRICING.vip-1)*100);let EXTRA=[];
+const FAQ=[
+{q:'كيف أطلب رحلة؟',k:['كيف اطلب','طلب رحله','اطلب رحله','احجز','حجز','طريقه الطلب','كيف احجز','بدي سياره','بدي تاكسي'],a:()=>'1) من شاشة «اطلب رحلة» حرّك الخريطة أو اكتب اسم المنطقة، واضغط «تأكيد نقطة الانطلاق».\n2) حدد وجهتك بنفس الطريقة.\n3) اختر نوع السيارة (عادية أو VIP) وطريقة الدفع، واضغط «اطلب الآن».'},
+{q:'كم الأجرة؟',k:['سعر','اجره','تسعيره','بيكلف','التكلفه','تكلف','كم الاجره','كم بياخد'],a:()=>`الأجرة بتنحسب حسب المسافة على الطريق الفعلي. تقريباً: 1 كم ≈ ${rnd(price(1)).toLocaleString('ar')} ${PRICING.currency}، و5 كم ≈ ${rnd(price(5)).toLocaleString('ar')} ${PRICING.currency}. السعر الدقيق بيظهر لك قبل ما تأكد الطلب.`},
+{q:'عادية أو VIP؟',k:['vip','في اي بي','فرق','عاديه','نوع السياره'],a:()=>`سيارة VIP بتكون بمستوى أفضل، وأجرتها أعلى بنسبة ${vp()}% عن العادية. بتختار النوع قبل ما تضغط «اطلب الآن».`},
+{q:'كيف أدفع؟',k:['دفع','ادفع','كاش','نقد','طريقه الدفع'],a:()=>'عندك خيارين: «كاش» بتدفع للسائق، أو «المحفظة» وبتنخصم من رصيدك (بتتفعل إذا رصيدك يكفي الأجرة).'},
+{q:'كيف أشحن المحفظة؟',k:['محفظه','رصيد','شحن','اشحن','مصاري'],act:'wa',a:()=>'رصيد المحفظة بيشحنه فريق خدني: ابعت لهم المبلغ على واتساب (الزر تحت)، والرصيد بيظهر عندك بحسابك أول ما تضيفه الإدارة.'},
+{q:'كود الحسم',k:['كود','خصم','حسم','عرض','برومو','قسيمه'],a:()=>'من «حسابي ← كود الحسم» اكتب الكود واحفظه، وبيتطبق تلقائياً على رحلتك. أو اكتبه بخانة «كود الحسم» قبل «اطلب الآن».'},
+{q:'كيف ألغي الرحلة؟',k:['الغاء','الغي','الغيت','لغي','كنسل','cancel','الغا'],a:()=>'بتقدر تلغي بزر «إلغاء الرحلة» بكرت الرحلة قبل ما يوصل السائق. إذا كنت دافع من المحفظة، بترجّع لك الإدارة المبلغ لمحفظتك.'},
+{q:'التواصل مع الإدارة',k:['تواصل','اتواصل','اداره','الاداره','اتصل','رقمكم','رقم الاداره','واتس','واتساب','خدمه العملاء','دعم','كلمني','بدي احكي','بدي كلم'],act:'wa',a:()=>'بتقدر تتواصل مع إدارة خدني على واتساب بضغطة وحدة. اضغط الزر تحت وبتنفتح المحادثة جاهزة.'},
+{q:'كيف أشتغل سائق؟',k:['اشتغل سايق','اشتغل سائق','اسجل سائق','سائق معكم','سايق معكم','انضم','توظيف','شغل عندكم','وظيفه','تسجيل سائق','اصير سائق','اصير سايق','اشتغل معكم'],act:'wa',a:()=>'للتسجيل كسائق تواصل مع الإدارة على واتساب. بيضيفوك للنظام وبيعطوك رقم الدخول وكلمة السر، وبعدها بتدخل من صفحة السائق وبتعبّي بيانات سيارتك.'},
+{k:['تاخر','متاخر','ما وصل','ما اجا','طول'],a:()=>'تابع موقع السائق على الخريطة. إذا تأخر كتير، تقدر تلغي الرحلة قبل ما يوصل، أو تتواصل مع الإدارة على واتساب.'},
+{q:'ما في سائق قبل طلبي',k:['ما حدا قبل','ما قبل حدا','ما في سائق','ما لقى سائق','ما في سيارات','بانتظار سائق','ما حدا رد','ما رد حدا'],act:'wa',a:()=>'إذا ما قبل حدا بعد دقيقتين أو تلاتة: جرّب تغيّر نوع السيارة (عادية/VIP)، أو ألغِ وأعد الطلب بعد شوي، أو كلّم الإدارة.'},
+{k:['سائق','سايق','سواق','كابتن','وين السايق','نمره','لوحه','صوره السياره','معلومات السائق'],a:()=>'بعد ما يقبل السائق طلبك، بتشوف على الخريطة موقعه ووقت وصوله التقريبي، وبتظهر صورته واسمه ورقمه وصورة سيارته ونمرتها. ولما يوصل بيطلع صوت «بيب بيب».'},
+{q:'الإشعارات',k:['اشعار','تنبيه','notification','صوت','بيب'],a:()=>'فعّل الإشعارات من «حسابي ← تفعيل الإشعارات» ووافق عند السؤال. على الآيفون لازم تثبّت التطبيق على الشاشة الرئيسية أولاً.'},
+{q:'تعديل اسمي أو رقمي',k:['تعديل','غير اسمي','تغيير الاسم','غير رقمي','تغيير الرقم','ملف شخصي','رقمي'],a:()=>'من «حسابي ← تعديل الملف الشخصي» بتغيّر اسمك ورقم التواصل. رقم تسجيل الدخول بيضل الرقم اللي سجّلت فيه.'},
+{q:'وين بتشتغلوا؟',k:['منطقه','حلب','سوريا','دمشق','حمص','حماه','اللاذقيه','طرطوس','ادلب','درعا','دير الزور','الرقه','وين تشتغلوا','خارج','ريف','محافظه','تغطيه','مدينه'],a:()=>'الخدمة متاحة بالمحافظات السورية الـ14. بتختار مدينتك عند التسجيل، وطلبك بيوصل للسواقين الشغّالين بمدينتك. إذا ما قبل حدا طلبك جرّب بعد شوي أو تواصل مع الإدارة.'},
+{q:'العناوين المفضلة',k:['مفضل','عنوان محفوظ','احفظ عنوان','البيت','الشغل'],a:()=>'بعد ما تحدد وجهتك اضغط «حفظ هذه الوجهة بالمفضلة». بتلاقيها بعدين بالبحث وبـ«حسابي ← العناوين المفضلة».'},
+{q:'تحديد موقعي',k:['موقعي','gps','جي بي اس','موقع دقيق','ما بيحدد','موقع'],a:()=>'اضغط زر الهدف الأبيض على الخريطة (أو «الانطلاق من موقعي الحالي») وبيحدد موقعك بدقة. تأكد إنو GPS شغّال وإنك أعطيت المتصفح صلاحية الموقع.'},
+{k:['كلمه السر','كلمة السر','نسيت كلمه','تسجيل دخول','ما بقدر ادخل','ما بدخل'],act:'wa',a:()=>'حالياً ما في استرجاع تلقائي لكلمة السر. تواصل مع الإدارة على واتساب وبساعدوك.'},
+{q:'عندي شكوى',k:['شكوى','شكويه','مشكله بالسائق','سيء','تحرش','اساء','مو محترم','تعامل'],act:'wa',a:()=>'نعتذر عن أي إزعاج. ابعت شكواك مع رقم الرحلة للإدارة على واتساب وبنتابعها.'},
+{q:'نسيت غرضاً بالسيارة',k:['نسيت غرض','ضيعت','نسيت جوالي','نسيت شنطتي','اغراض','نسيت اغراضي','نسيت'],act:'wa',a:()=>'كلّم الإدارة بأسرع وقت وابعت اسم السائق وموعد الرحلة، وبنتواصل معه لنرجع غرضك.'},
+{q:'رحلاتي وفواتيري',k:['رحلاتي','سجل','فاتوره','ايصال','رحلات قديمه','فواتير'],a:()=>'كل رحلاتك بتلاقيها بتبويب «رحلاتي» مع حالتها وسعرها.'},
+{q:'تغيير الوجهة',k:['غير الوجهه','تغيير الوجهه','بدي غير','وجهه تانيه','غيرت رايي','وقف بمكان','محطه'],a:()=>'الوجهة ما بتتغير بعد الطلب. الغِ الرحلة قبل ما يوصل السائق وأعد الطلب، أو اتفق مع السائق مباشرة (رقمه بكرت الرحلة).'},
+{q:'حجز مسبق',k:['مسبق','احجز لبكرا','موعد','جدوله','وقت محدد','بكرا'],a:()=>'حالياً الطلب فوري فقط. الحجز المسبق قيد التطوير.'},
+{q:'كيف أنزّل التطبيق؟',k:['نزل التطبيق','تحميل','تنزيل','تثبيت','ثبت','شاشه رئيسيه','ايقونه','بلاي ستور','ستور'],a:()=>'افتح رابط خدني بمتصفح Chrome ← ⋮ ← «إضافة إلى الشاشة الرئيسية» وبيصير أيقونة متل أي تطبيق.'},
+{q:'التطبيق بطيء أو ما بيفتح',k:['بطيء','معلق','ما بيفتح','علق','خربان','هنج','ما عم يشتغل','مشكله بالتطبيق','انترنت'],act:'wa',a:()=>'تأكد من الإنترنت، وأغلق التطبيق تماماً وافتحه من جديد. إذا بقيت المشكلة ابعت لقطة شاشة للإدارة.'},
+{q:'تقييم السائق',k:['تقييم','قيم','نجوم','ملاحظه عالسايق'],act:'wa',a:()=>'التقييم بالنجوم قيد التطوير. حالياً بتقدر تبعت ملاحظتك على السائق للإدارة.'},
+{q:'الأمان',k:['امان','امن','خايف','ثقه','موثوق','سلامه','بنت','اطفال'],a:()=>'بكل رحلة بتشوف اسم السائق وصورته ورقمه وسيارته ونمرتها وموقعه على الخريطة، وبتقدر تتواصل مع الإدارة بأي لحظة.'},
+{q:'شو هو خدني؟',k:['شو هو خدني','شو خدني','عن خدني','شو هالتطبيق','مين انتو','مين انتم'],a:()=>'خدني تطبيق تكسي بسوريا، بيوصلك لأقرب سائق بسرعة وبسعر واضح قبل ما تطلب.'},
+{k:['شكرا','يعطيك','مرحبا','هلا','السلام','اهلين','صباح الخير','مساء الخير'],a:()=>'أهلاً وسهلاً! شو بتحب تسأل عن خدني؟'}
+];
+const nz=t=>String(t).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase();
+const ALL=()=>EXTRA.map(x=>({q:x.q,k:x.k||[],a:()=>x.a,act:x.wa?'wa':null})).concat(FAQ);
+function botEntry(q){const t=nz(q);let best=null,sc=0;ALL().forEach(f=>{let s=0;f.k.forEach(k=>{if(t.includes(nz(k)))s+=k.length>3?2:1});if(s>sc){sc=s;best=f}});return best}
+const tri=t=>{t=nz(t).replace(/\s+/g,' ');const s=new Set();for(let i=0;i<t.length-2;i++)s.add(t.slice(i,i+3));return s};
+function near(q){const a=tri(q);if(!a.size)return[];return ALL().filter(f=>f.q).map(f=>{const b=tri(f.q+' '+f.k.join(' '));let c=0;a.forEach(x=>{if(b.has(x))c++});return{f,s:c/a.size}}).filter(x=>x.s>0.2).sort((x,y)=>y.s-x.s).slice(0,3).map(x=>x.f)}
+function say(w,t){const d=document.createElement('div');d.className='bm '+w;d.textContent=t;$('ams').appendChild(d);$('ams').scrollTop=1e9;return d}
+function btn(t,fn){const b=document.createElement('button');b.className='main';b.style.cssText='margin:4px 12px;width:auto;font-size:14px;padding:10px 16px;align-self:flex-start';b.textContent=t;b.onclick=fn;$('ams').appendChild(b);$('ams').scrollTop=1e9}
+function ask(q){q=q.trim();if(!q)return;say('me',q);const f=botEntry(q);
+ setTimeout(()=>{if(f){say('bot',f.a());if(f.act=='wa')btn('تواصل مع الإدارة على واتساب',()=>wa('سؤالي: '+q))}
+  else{const n=near(q);say('bot','ما قدرت أفهم سؤالك تماماً.'+(n.length?' هل تقصد:':' جرّب أحد الأسئلة السريعة، أو تواصل مع الإدارة.'));n.forEach(x=>btn(x.q,()=>ask(x.q)));btn('تواصل مع الإدارة على واتساب',()=>wa('سؤالي: '+q))}},350)}
+function aiOpen(){$('ai').style.display='flex';
+ $('ach').innerHTML='';ALL().filter(f=>f.q).forEach(f=>{const b=document.createElement('button');b.textContent=f.q;b.onclick=()=>ask(f.q);$('ach').appendChild(b)});
+ if(!$('ams').children.length)say('bot','أهلاً فيك! أنا مساعد خدني. اسألني عن الطلب والأسعار والمحفظة والإلغاء والتواصل مع الإدارة وأي شي بالتطبيق، أو اختر سؤالاً من تحت.')}
+$('asend').onclick=()=>{const v=$('aq').value;$('aq').value='';ask(v)};$('aq').addEventListener('keydown',e=>{if(e.key=='Enter')$('asend').click()});
+$('csb').onclick=async()=>{const c=$('cssel').value;if(!c)return toast('اختر مدينتك');try{await db.collection('users').doc(U.uid).update({city:c})}catch(e){toast('تعذر الحفظ: '+(e.code||e.message))}};
+function togglePw(id,b){const i=$(id),s=i.type=='password';i.type=s?'text':'password';b.textContent=s?'إخفاء':'إظهار'}
+$('forgot').onclick=()=>sheet('نسيت كلمة السر؟',`<div class="m" style="margin-bottom:8px">إذا كنت ربطت بريدك الإلكتروني بحسابك، اكتبه وبنبعتلك رابط لتغيير كلمة السر:</div><input id="fem" type="email" placeholder="بريدك الإلكتروني"><button class="main" onclick="sendReset()">ابعت رابط الاسترجاع</button><div class="m" style="margin:16px 0 8px;line-height:1.8">وإذا ما ربطت بريد، تواصل مع الإدارة. بعد ما يتحققوا منك بيفعّلوا لك إعادة التسجيل: بتضغط «حساب جديد» بنفس رقمك وبتختار كلمة سر جديدة، والإدارة بتنقل لك رصيدك القديم.</div><button class="main" style="background:#1f1f1f" onclick="wa('نسيت كلمة السر. رقمي المسجل: '+($('aph').value||''))">تواصل مع الإدارة على واتساب</button>`);
+async function sendReset(){const e=$('fem').value.trim();if(!e.includes('@'))return toast('اكتب بريداً إلكترونياً صحيحاً');
+ try{await auth.sendPasswordResetEmail(e);$('ov').style.display='none';toast('إذا البريد مربوط بحسابك، بعتنا له رابط الاسترجاع. شوف صندوق الوارد والرسائل المزعجة.')}catch(x){toast('تعذر الإرسال: '+(x.code||x.message))}}
+function linkMail(){sheet('ربط بريد للاسترجاع',`<div class="m" style="margin-bottom:8px">اربط بريدك حتى تقدر ترجّع كلمة السر إذا نسيتها. بعد ما تأكّد بريدك، بتسجّل دخول ببريدك وكلمة سرك الحالية بدل رقم الموبايل.</div><input id="lem" type="email" placeholder="بريدك الإلكتروني"><input id="lpw" type="password" placeholder="كلمة السر الحالية"><button class="main" onclick="doLink()">ربط البريد</button>`)}
+async function doLink(){const em=$('lem').value.trim(),pw=$('lpw').value;if(!em.includes('@')||!pw)return toast('اكتب بريدك وكلمة السر الحالية');
+ try{await U.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(U.email,pw));await U.verifyBeforeUpdateEmail(em);$('ov').style.display='none';
+  toast('بعتنا رابط تأكيد لبريدك. افتحه لتفعيل الاسترجاع، وبعدها سجّل دخول ببريدك.')}
+ catch(x){toast(['auth/wrong-password','auth/invalid-credential'].includes(x.code)?'كلمة السر الحالية غلط':'تعذر الربط: '+(x.code||x.message))}}
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
